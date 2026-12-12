@@ -101,6 +101,110 @@ def assert_logo(build_dir, height, expected=None):
     return pixels
 
 
+def test_converter_rejects_mismatched_height(temp_root, full_image):
+    converter = temp_root / "faulty-bmp2rb"
+    converter.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os\n"
+        "from pathlib import Path\n"
+        "import struct\n"
+        "import sys\n"
+        "header_dir = Path(sys.argv[sys.argv.index('-h') + 1])\n"
+        "header_dir.mkdir(parents=True, exist_ok=True)\n"
+        "fault = os.environ.get('CUSTOM_SPLASH_FAULT')\n"
+        "input_height = struct.unpack_from('<i', Path(sys.argv[-1]).read_bytes(), 22)[0]\n"
+        "height = 46 if fault == 'header' else input_height\n"
+        "descriptor_height = '46' if fault == 'descriptor' else 'BMPHEIGHT_rockboxlogo'\n"
+        "(header_dir / 'rockboxlogo.h').write_text(f'''"
+        "#define BMPWIDTH_rockboxlogo 138\\n"
+        "#define BMPHEIGHT_rockboxlogo {height}\\n"
+        "extern const unsigned char rockboxlogo[] INITDATA_ATTR;\\n"
+        "extern const struct bitmap bm_rockboxlogo INITDATA_ATTR;\\n"
+        "''')\n"
+        "print('#include \\\"rockboxlogo.h\\\"')\n"
+        "print('const unsigned char rockboxlogo[] = {')\n"
+        "for _ in range(35 * height): print('0x00,')\n"
+        "print('};')\n"
+        "print('const struct bitmap bm_rockboxlogo = {')\n"
+        "print('    .width = BMPWIDTH_rockboxlogo,')\n"
+        "print('    .height = %s,' % descriptor_height)\n"
+        "print('    .data = (unsigned char*)rockboxlogo,')\n"
+        "print('};')\n",
+        encoding="utf-8",
+    )
+    converter.chmod(0o755)
+
+    output_dir = temp_root / "mismatched-converter-output"
+    header_dir = output_dir / "headers"
+    output_c = output_dir / "rockboxlogo.138x46x2.c"
+    header_dir.mkdir(parents=True)
+    output_c.parent.mkdir(parents=True, exist_ok=True)
+    output_h = header_dir / "rockboxlogo.h"
+    output_c.write_text("old source\n", encoding="utf-8")
+    output_h.write_text("old header\n", encoding="utf-8")
+
+    for mode, error in (
+        ("header", "unexpected logo dimensions"),
+        ("descriptor", "did not match the bitmap dimensions"),
+    ):
+        env = os.environ.copy()
+        env["CUSTOM_SPLASH_FAULT"] = mode
+        result = subprocess.run(
+            [
+                "perl", str(CUSTOM_SPLASH_TOOL), "convert", str(converter), "6",
+                str(full_image), str(output_dir / "work"), str(header_dir), str(output_c),
+            ],
+            env=env, text=True, capture_output=True, timeout=30,
+        )
+        if result.returncode == 0 or error not in result.stderr:
+            raise AssertionError(
+                f"converter accepted faulty {mode} metadata:\n"
+                f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+            )
+        if output_c.read_text(encoding="utf-8") != "old source\n" or \
+                output_h.read_text(encoding="utf-8") != "old header\n":
+            raise AssertionError(f"faulty {mode} output replaced published files")
+    print("converter rejects input/header and descriptor dimension mismatches: passed")
+
+
+def test_partial_publication_recovery(build_dir, full_image, expected, temp_root,
+                                      make_args):
+    output_c = build_dir / "apps/bitmaps/native/rockboxlogo.138x46x2.c"
+    output_h = build_dir / "bitmaps/rockboxlogo.h"
+    backup_c = temp_root / "rockboxlogo.before-partial-publication.c"
+    output_c.replace(backup_c)
+    output_c.mkdir()
+    os.utime(output_c, (1, 1))
+    recovered = False
+    try:
+        run_make(
+            build_dir, "simulate failed source publication",
+            f"CUSTOM_SPLASH={full_image}", *make_args,
+            expect_success=False,
+        )
+        header = output_h.read_text(encoding="utf-8")
+        if not re.search(r"^#define BMPHEIGHT_rockboxlogo 110\s*$", header, re.M):
+            raise AssertionError("partial publication did not publish the new header")
+        if not output_c.is_dir():
+            raise AssertionError("source publication failure did not leave the test sentinel")
+
+        output_c.rmdir()
+        run_make(
+            build_dir, "retry after partial source publication",
+            f"CUSTOM_SPLASH={full_image}", *make_args,
+        )
+        assert_logo(build_dir, FULL_HEIGHT, expected)
+        recovered = True
+        print("Make retries successfully after partial output publication: passed")
+    finally:
+        if output_c.is_dir():
+            output_c.rmdir()
+        if not recovered and not output_c.exists() and backup_c.exists():
+            backup_c.replace(output_c)
+        if backup_c.exists():
+            backup_c.unlink()
+
+
 def run_make(build_dir, label, *arguments, expect_success=True, error_text=None):
     env = os.environ.copy()
     env.pop("CUSTOM_SPLASH", None)
@@ -206,6 +310,20 @@ def test_simulator(build_dir, make_args):
             run_make(build_dir, "stock/default splash", *make_args)
             assert_logo(build_dir, ORDINARY_HEIGHT)
             stock_logo = generated_logo(build_dir)
+
+            output_c = build_dir / "apps/bitmaps/native/rockboxlogo.138x46x2.c"
+            output_h = build_dir / "bitmaps/rockboxlogo.h"
+            for label, missing in (
+                ("missing generated header", (output_h,)),
+                ("missing generated source", (output_c,)),
+                ("missing generated source and header", (output_c, output_h)),
+            ):
+                for path in missing:
+                    path.unlink()
+                run_make(build_dir, label, *make_args)
+                if generated_logo(build_dir) != stock_logo:
+                    raise AssertionError(f"{label} was not regenerated from stock")
+
             check_simulator_boot(simulator, temp_root, WIDTH, ORDINARY_HEIGHT, 10, 1)
 
             run_make(
@@ -279,8 +397,6 @@ def test_simulator(build_dir, make_args):
             if generated_logo(build_dir) != before_failure:
                 raise AssertionError("malformed BMP changed published splash outputs")
 
-            output_c = build_dir / "apps/bitmaps/native/rockboxlogo.138x46x2.c"
-            output_h = build_dir / "bitmaps/rockboxlogo.h"
             old_c = output_c.read_bytes()
             old_h = output_h.read_bytes()
             failed_convert = subprocess.run(
@@ -299,6 +415,12 @@ def test_simulator(build_dir, make_args):
             if output_c.read_bytes() != old_c or output_h.read_bytes() != old_h:
                 raise AssertionError("failed conversion published partial splash output")
             print("failed conversion leaves published source/header unchanged: passed")
+
+            test_converter_rejects_mismatched_height(temp_root, full)
+
+            test_partial_publication_recovery(
+                build_dir, full, changed_full, temp_root, make_args,
+            )
 
             run_make(build_dir, "failure recovery and restore stock splash", *make_args)
             assert_logo(build_dir, ORDINARY_HEIGHT)
@@ -344,11 +466,33 @@ def test_unaffected_target():
             error_text="HIDE_BOOT_VERSION is supported only for ipodmini2g firmware and simulator builds",
         )
 
+    with tempfile.TemporaryDirectory(prefix="rockbox-splash-bootloader-") as temp:
+        build_dir = Path(temp) / "ipodmini2g-bootloader-build"
+        build_dir.mkdir()
+        configure = subprocess.run(
+            [str(ROOT / "tools/configure"), "--target=ipodmini2g", "--type=b"],
+            cwd=build_dir, text=True, capture_output=True, timeout=120,
+        )
+        if configure.returncode:
+            raise RuntimeError(
+                "ipodmini2g bootloader configure failed:\n"
+                f"stdout:\n{configure.stdout}\nstderr:\n{configure.stderr}"
+            )
+        run_make(
+            build_dir, "reject custom splash in bootloader builds",
+            "CUSTOM_SPLASH=unused.bmp", "apps/main.o", expect_success=False,
+            error_text="CUSTOM_SPLASH is supported only for ipodmini2g firmware and simulator builds",
+        )
+
 
 def test_native_package(build_dir, make_args):
     with tempfile.TemporaryDirectory(prefix="rockbox-custom-splash-package-") as temp:
         temp_root = Path(temp)
         image = write_bmp(temp_root / "package splash.bmp", WIDTH, FULL_HEIGHT)
+        run_make(build_dir, "native stock firmware baseline", *make_args)
+        stock_logo = generated_logo(build_dir)
+        assert_logo(build_dir, ORDINARY_HEIGHT)
+        stock_firmware = (build_dir / "rockbox.ipod").read_bytes()
         try:
             run_make(
                 build_dir, "native full-screen firmware build",
@@ -370,7 +514,19 @@ def test_native_package(build_dir, make_args):
             print("full-screen firmware ZIP contains the built firmware: passed")
         finally:
             run_make(build_dir, "restore default native build state", *make_args)
+            if generated_logo(build_dir) != stock_logo:
+                raise AssertionError("native stock logo was not restored after full-screen test")
+            assert_logo(build_dir, ORDINARY_HEIGHT)
+            if (build_dir / "rockbox.ipod").read_bytes() != stock_firmware:
+                raise AssertionError("native stock firmware differs after splash restoration")
             run_make(build_dir, "restore default native ZIP package", "zip", *make_args)
+            with zipfile.ZipFile(build_dir / "rockbox.zip") as package:
+                packaged_firmware = package.read(".rockbox/rockbox.ipod")
+                bad_entry = package.testzip()
+            if bad_entry:
+                raise AssertionError(f"restored stock ZIP CRC failed for {bad_entry}")
+            if packaged_firmware != stock_firmware:
+                raise AssertionError("restored stock ZIP does not contain baseline firmware")
 
 
 def main():

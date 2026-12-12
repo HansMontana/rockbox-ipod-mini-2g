@@ -87,6 +87,7 @@ CUSTOM_SPLASH_DIR = $(BUILDDIR)/apps/bitmaps/native/custom-splash
 CUSTOM_SPLASH_INPUT = $(CUSTOM_SPLASH_DIR)/selected.bmp
 CUSTOM_SPLASH_STATE = $(CUSTOM_SPLASH_DIR)/selection.state
 CUSTOM_SPLASH_LOGO_C = $(BUILDDIR)/apps/bitmaps/native/rockboxlogo.138x46x2.c
+CUSTOM_SPLASH_LOGO_H = $(BMPINCDIR)/rockboxlogo.h
 CUSTOM_SPLASH_STOCK = $(BITMAPDIR)/native/rockboxlogo.138x46x2.bmp
 HIDE_BOOT_VERSION_STATE = $(BUILDDIR)/apps/hide-boot-version.state
 
@@ -114,6 +115,13 @@ endif
 $(CUSTOM_SPLASH_LOGO_C): $(CUSTOM_SPLASH_STATE) $(TOOLSDIR)/bmp2rb $(CUSTOM_SPLASH_TOOL)
 	$(call PRINTS,BMP2RB rockboxlogo.138x46x2.bmp)
 	$(SILENT)perl "$(CUSTOM_SPLASH_TOOL)" convert "$(TOOLSDIR)/bmp2rb" 6 "$(CUSTOM_SPLASH_INPUT)" "$(CUSTOM_SPLASH_DIR)" "$(BMPINCDIR)" "$@"
+
+# The converter publishes both outputs through the C target. If only the
+# generated header is removed, force that rule to run so the header is restored.
+ifeq ($(wildcard $(CUSTOM_SPLASH_LOGO_H)),)
+.PHONY: custom-splash-header-missing
+$(CUSTOM_SPLASH_LOGO_C): custom-splash-header-missing
+endif
 endif
 
 ifdef APP_TYPE

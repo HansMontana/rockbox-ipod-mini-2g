@@ -136,6 +136,7 @@ sub validate_bmp
     }
 
     close $fh or fail("can't close '$label': $!");
+    return ($width, $height);
 }
 
 sub write_atomic
@@ -247,6 +248,8 @@ sub convert
     fail('convert requires bmp2rb, format, input, workdir, header, and output paths')
         unless defined $output_c;
 
+    my ($input_width, $input_height) = validate_bmp($input);
+
     make_path($workdir) unless -d $workdir;
     make_path($header_dir) unless -d $header_dir;
     my $temporary_dir = tempdir('convert-XXXXXXXX', DIR => $workdir,
@@ -285,8 +288,8 @@ sub convert
     my ($width) = $header =~ /^#define BMPWIDTH_rockboxlogo (\d+)\s*$/m;
     my ($height) = $header =~ /^#define BMPHEIGHT_rockboxlogo (\d+)\s*$/m;
     fail('bmp2rb generated unexpected logo dimensions')
-        unless defined $width && defined $height && $width == 138 &&
-               ($height == 46 || $height == 110);
+        unless defined $width && defined $height &&
+               $width == $input_width && $height == $input_height;
     fail('bmp2rb did not preserve the logo initialization attributes')
         unless $header =~ /^extern const unsigned char rockboxlogo\[\] INITDATA_ATTR;$/m &&
                $header =~ /^extern const struct bitmap bm_rockboxlogo INITDATA_ATTR;$/m;
@@ -298,12 +301,24 @@ sub convert
     fail('bmp2rb did not preserve the logo bitmap identifier')
         unless $c_source =~ /^const unsigned char rockboxlogo\[\] = \{/m &&
                $c_source =~ /^const struct bitmap bm_rockboxlogo = \{/m;
+    my ($descriptor) = $c_source =~
+        /^const struct bitmap bm_rockboxlogo = \{(.*?)^\};/ms;
+    my @descriptor_widths = defined $descriptor
+        ? $descriptor =~ /^[ \t]*\.width[ \t]*=[ \t]*(\S+)[ \t]*,[ \t]*$/mg
+        : ();
+    my @descriptor_heights = defined $descriptor
+        ? $descriptor =~ /^[ \t]*\.height[ \t]*=[ \t]*(\S+)[ \t]*,[ \t]*$/mg
+        : ();
+    fail('bmp2rb did not match the bitmap dimensions to the logo header')
+        unless @descriptor_widths == 1 && @descriptor_heights == 1 &&
+               $descriptor_widths[0] eq 'BMPWIDTH_rockboxlogo' &&
+               $descriptor_heights[0] eq 'BMPHEIGHT_rockboxlogo';
 
     my ($pixels) = $c_source =~
         /const unsigned char rockboxlogo\[\] = \{(.*?)\n\};/s;
     fail('bmp2rb generated incomplete logo pixel data') unless defined $pixels;
     my $pixel_count = () = $pixels =~ /0x[0-9a-fA-F]{2}\s*,/g;
-    my $expected_pixel_count = 35 * $height;
+    my $expected_pixel_count = 35 * $input_height;
     fail("bmp2rb generated $pixel_count logo pixels; expected $expected_pixel_count")
         unless $pixel_count == $expected_pixel_count;
 
