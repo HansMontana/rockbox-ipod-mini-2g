@@ -5297,6 +5297,23 @@ static void queue_marker_update(void)
     queue_post(&tagcache_queue, Q_MARKER_UPDATE, 0);
 }
 
+/* Return true when the marker's build completed, even if removal failed. */
+static bool consume_update_marker(bool marker, bool success)
+{
+    if (!marker)
+        return false;
+
+    if (success && !tc_stat.commit_delayed)
+    {
+        if (remove(TAGCACHE_UPDATE_FILE) < 0)
+            logf("tagcache update marker removal failed");
+        return true;
+    }
+
+    logf("tagcache update marker update failed");
+    return false;
+}
+
 static void tagcache_thread(void)
 {
     struct queue_event ev;
@@ -5386,8 +5403,7 @@ static void tagcache_thread(void)
                     break;
                 }
 
-                bool marker = ev.id != Q_REBUILD &&
-                              file_exists(TAGCACHE_UPDATE_FILE);
+                bool marker = file_exists(TAGCACHE_UPDATE_FILE);
 #ifdef HAVE_TC_RAMCACHE
                 free_ramcache();
                 update_tempbuf = allocate_update_tempbuf();
@@ -5402,6 +5418,9 @@ static void tagcache_thread(void)
                     check_deleted_file_refs();
                 }
                 bool success = tagcache_build();
+                if (consume_update_marker(marker, success))
+                    /* Avoid repeating this build through autoupdate. */
+                    check_done = true;
                 if (update_tempbuf)
                     free_tempbuf();
 #ifdef HAVE_TC_RAMCACHE
@@ -5410,15 +5429,6 @@ static void tagcache_thread(void)
                     load_ramcache();
                 }
 #endif
-                if (marker && success && !tc_stat.commit_delayed)
-                {
-                    if (remove(TAGCACHE_UPDATE_FILE) < 0)
-                        logf("tagcache update marker removal failed");
-                    /* Avoid repeating the update through autoupdate. */
-                    check_done = true;
-                }
-                else if (marker)
-                    logf("tagcache update marker update failed");
                 if (ev.id == Q_MARKER_UPDATE)
                     marker_update_queued = false;
                 break ;
@@ -5433,13 +5443,15 @@ static void tagcache_thread(void)
 
                 if (global_settings.tagcache_autoupdate)
                 {
+                    bool marker = file_exists(TAGCACHE_UPDATE_FILE);
                     bool update_tempbuf = false;
 #ifdef HAVE_TC_RAMCACHE
                     free_ramcache();
                     update_tempbuf = allocate_update_tempbuf();
 #endif /* HAVE_RC_RAMCACHE */
                     check_deleted_file_refs();
-                    tagcache_build();
+                    bool success = tagcache_build();
+                    consume_update_marker(marker, success);
                     if (update_tempbuf)
                         free_tempbuf();
                 }

@@ -14,7 +14,9 @@ Rockbox checks for the marker when the TagCache thread starts and when a
 TagCache scan is started, including when the file tree is restored after USB
 use. It queues an update through the same core build path as **Update Now**.
 If the queued marker has disappeared before processing, that marker request is
-skipped. A manually requested update can also consume an existing marker.
+skipped. Any media database build can consume a marker that exists when the
+build begins, including **Update Now**, **Initialize Now** (rebuild), and
+automatic updates. A marker created after a build begins is a separate request.
 
 After the build reports success and the commit is not delayed, Rockbox attempts
 to remove the marker. Removal acknowledges that narrow condition only: the
