@@ -657,6 +657,74 @@ static int32_t getlang_unit_0_is_off(int value, int unit)
         return TALK_ID(value,unit);
 }
 
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+static const char* night_brightness_formatter(char *buffer,
+                                             size_t buffer_size,
+                                             int value, const char *unit)
+{
+    if (value == 0)
+        return str(LANG_SAME_AS_DAY);
+
+    if (unit && unit[0])
+        snprintf(buffer, buffer_size, "%d %s", value, unit);
+    else
+        snprintf(buffer, buffer_size, "%d", value);
+    return buffer;
+}
+
+static int32_t night_brightness_getlang(int value, int unit)
+{
+    return value == 0 ? LANG_SAME_AS_DAY : TALK_ID(value, unit);
+}
+
+static const char* backlight_start_formatter(char *buffer,
+                                             size_t buffer_size,
+                                             int value, const char *unit)
+{
+    (void)unit;
+    value = MAX(0, MIN(value, 24 * 60 - 1));
+    return format_time_auto(buffer, buffer_size, value,
+                            UNIT_MIN | UNIT_LOCK_HR, true);
+}
+
+static void backlight_start_time_changed(int value)
+{
+    (void)value;
+    backlight_set_scheduled_brightness();
+}
+
+static bool backlight_brightness_preview = false;
+
+void settings_backlight_preview_begin(const struct settings_list *setting)
+{
+    backlight_brightness_preview = true;
+    backlight_day_night_preview_begin();
+    setting->int_setting->option_callback(*(int *)setting->setting);
+}
+
+void settings_backlight_preview_end(void)
+{
+    backlight_brightness_preview = false;
+    backlight_day_night_preview_end();
+}
+
+static void day_brightness_setting_changed(int value)
+{
+    if (backlight_brightness_preview)
+        backlight_set_brightness(value);
+    else
+        backlight_set_scheduled_brightness();
+}
+
+static void night_brightness_setting_changed(int value)
+{
+    if (backlight_brightness_preview)
+        backlight_set_brightness(value ? value : global_settings.brightness);
+    else
+        backlight_set_scheduled_brightness();
+}
+#endif
+
 static void crossfeed_cross_set(int val)
 {
    (void)val;
@@ -1547,10 +1615,32 @@ const struct settings_list settings[] = {
                   false, "remote caption backlight", NULL),
 #endif
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+    INT_SETTING(F_NO_WRAP | F_TEMPVAR, brightness, LANG_DAY_BRIGHTNESS,
+                DEFAULT_BRIGHTNESS_SETTING, "brightness", UNIT_INT,
+                MIN_BRIGHTNESS_SETTING, MAX_BRIGHTNESS_SETTING, 1,
+                NULL, NULL, day_brightness_setting_changed),
+    INT_SETTING(F_NO_WRAP | F_TEMPVAR, night_brightness,
+                LANG_NIGHT_BRIGHTNESS, 0, "night brightness", UNIT_INT,
+                0, MAX_BRIGHTNESS_SETTING, 1,
+                night_brightness_formatter, night_brightness_getlang,
+                night_brightness_setting_changed),
+    INT_SETTING(F_TIME_SETTING | F_BANFROMQS, backlight_day_start,
+                LANG_BACKLIGHT_DAY_START, DEFAULT_BACKLIGHT_DAY_START,
+                "backlight day start", UNIT_MIN, 0, 24 * 60 - 1, 1,
+                backlight_start_formatter, NULL,
+                backlight_start_time_changed),
+    INT_SETTING(F_TIME_SETTING | F_BANFROMQS, backlight_night_start,
+                LANG_BACKLIGHT_NIGHT_START, DEFAULT_BACKLIGHT_NIGHT_START,
+                "backlight night start", UNIT_MIN, 0, 24 * 60 - 1, 1,
+                backlight_start_formatter, NULL,
+                backlight_start_time_changed),
+#else
     INT_SETTING(F_NO_WRAP, brightness, LANG_BRIGHTNESS,
                 DEFAULT_BRIGHTNESS_SETTING, "brightness",UNIT_INT,
                 MIN_BRIGHTNESS_SETTING, MAX_BRIGHTNESS_SETTING, 1,
                 NULL, NULL, backlight_set_brightness),
+#endif
 #endif
     /* backlight fading */
 #if defined(HAVE_BACKLIGHT_FADING_INT_SETTING)

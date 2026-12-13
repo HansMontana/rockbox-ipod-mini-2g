@@ -3226,6 +3226,7 @@ static void audio_stop_playback(void)
     /* Update our state */
     ff_rw_mode = false;
     play_status = PLAY_STOPPED;
+    playlist_set_stop_after_current_track(false);
     iap_on_play_status(play_status);
 
     wipe_track_metadata(true);

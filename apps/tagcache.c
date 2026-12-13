@@ -91,6 +91,7 @@
 #include "debug.h"
 #include "dircache.h"
 #include "errno.h"
+#include "rbpaths.h"
 
 #ifndef __PCTOOL__
 #include "lang.h"
@@ -272,6 +273,7 @@ enum tagcache_queue {
     Q_START_SCAN,
     Q_IMPORT_CHANGELOG,
     Q_UPDATE,
+    Q_MARKER_UPDATE,
     Q_REBUILD,
 
     /* Internal tagcache command queue. */
@@ -5006,7 +5008,7 @@ void tagcache_screensync_enable(bool state)
 /* this is called by the database tool to not pull in global_settings */
 static
 #endif
-void do_tagcache_build(const char *path[])
+bool do_tagcache_build(const char *path[])
 {
     struct tagcache_header header;
     bool ret;
@@ -5039,9 +5041,9 @@ void do_tagcache_build(const char *path[])
         cachefd = open_db_fd(TAGCACHE_FILE_TEMP, O_RDONLY);
         if (cachefd >= 0)
         {
-            logf("skipping, cache already waiting for commit");
+            logf("skipping, cache still waiting for commit");
             close(cachefd);
-            return ;
+            return false;
         }
     }
 
@@ -5049,7 +5051,7 @@ void do_tagcache_build(const char *path[])
     if (cachefd < 0)
     {
         logf("master file open failed: %s", TAGCACHE_FILE_TEMP);
-        return ;
+        return false;
     }
 
     filenametag_fd = open_tag_fd(&header, tag_filename, false);
@@ -5165,14 +5167,15 @@ commit:
     {
         logf("Aborted.");
         cpu_boost(false);
-        return ;
+        return false;
     }
 
     /* Commit changes to the database. */
 #ifdef __PCTOOL__
     allocate_tempbuf();
 #endif
-    if (commit())
+    bool success = commit();
+    if (success)
     {
         logf("tagcache built!");
     }
@@ -5190,10 +5193,11 @@ commit:
 #endif
 
     cpu_boost(false);
+    return success;
 }
 
 #ifndef __PCTOOL__
-void tagcache_build(void)
+bool tagcache_build(void)
 {
     char *vect[MAX_STATIC_ROOTS + 1]; /* +1 to ensure NULL sentinel */
     char str[sizeof(global_settings.tagcache_scan_paths)];
@@ -5202,7 +5206,7 @@ void tagcache_build(void)
     int res = split_string(str, ':', vect, MAX_STATIC_ROOTS);
     vect[res] = NULL;
 
-    do_tagcache_build((const char**)vect);
+    return do_tagcache_build((const char**)vect);
 }
 #endif /* __PCTOOL__ */
 
@@ -5265,6 +5269,51 @@ static bool NO_INLINE db_file_exists(const char* filename)
     return file_exists(buf);
 }
 
+static bool allocate_update_tempbuf(void)
+{
+#ifdef HAVE_TC_RAMCACHE
+    if (global_settings.tagcache_ram)
+    {
+#ifdef HAVE_DIRCACHE
+        if (global_settings.dircache)
+            return false;
+#endif
+        allocate_tempbuf();
+        return tempbuf_size > 0;
+    }
+#endif
+    return false;
+}
+
+static bool marker_update_queued;
+
+static void queue_marker_update(void)
+{
+    if (marker_update_queued || !file_exists(TAGCACHE_UPDATE_FILE))
+        return;
+
+    logf("tagcache update marker found");
+    marker_update_queued = true;
+    queue_post(&tagcache_queue, Q_MARKER_UPDATE, 0);
+}
+
+/* Return true when the marker's build completed, even if removal failed. */
+static bool consume_update_marker(bool marker, bool success)
+{
+    if (!marker)
+        return false;
+
+    if (success && !tc_stat.commit_delayed)
+    {
+        if (remove(TAGCACHE_UPDATE_FILE) < 0)
+            logf("tagcache update marker removal failed");
+        return true;
+    }
+
+    logf("tagcache update marker update failed");
+    return false;
+}
+
 static void tagcache_thread(void)
 {
     struct queue_event ev;
@@ -5311,6 +5360,8 @@ static void tagcache_thread(void)
         tagcache_commit_finalize();
     }
 
+    queue_marker_update();
+
     while (1)
     {
         run_command_queue(false);
@@ -5322,9 +5373,12 @@ static void tagcache_thread(void)
             case Q_IMPORT_CHANGELOG:
 #ifdef HAVE_TC_RAMCACHE
                 free_ramcache();
+                bool import_tempbuf = allocate_update_tempbuf();
 #endif
                 tagcache_import_changelog();
 #ifdef HAVE_TC_RAMCACHE
+                if (import_tempbuf)
+                    free_tempbuf();
                 if (global_settings.tagcache_ram)
                 {
                     load_ramcache();
@@ -5338,8 +5392,21 @@ static void tagcache_thread(void)
              */
             case Q_REBUILD:
             case Q_UPDATE:
+            case Q_MARKER_UPDATE:
+            {
+                bool update_tempbuf = false;
+
+                if (ev.id == Q_MARKER_UPDATE &&
+                    !file_exists(TAGCACHE_UPDATE_FILE))
+                {
+                    marker_update_queued = false;
+                    break;
+                }
+
+                bool marker = file_exists(TAGCACHE_UPDATE_FILE);
 #ifdef HAVE_TC_RAMCACHE
                 free_ramcache();
+                update_tempbuf = allocate_update_tempbuf();
 #endif
                 if (ev.id == Q_REBUILD)
                 {
@@ -5350,14 +5417,22 @@ static void tagcache_thread(void)
                 {
                     check_deleted_file_refs();
                 }
-                tagcache_build();
+                bool success = tagcache_build();
+                if (consume_update_marker(marker, success))
+                    /* Avoid repeating this build through autoupdate. */
+                    check_done = true;
+                if (update_tempbuf)
+                    free_tempbuf();
 #ifdef HAVE_TC_RAMCACHE
                 if (global_settings.tagcache_ram)
                 {
                     load_ramcache();
                 }
 #endif
-                break;
+                if (ev.id == Q_MARKER_UPDATE)
+                    marker_update_queued = false;
+                break ;
+            }
 
             case Q_START_SCAN:
                 check_done = false;
@@ -5368,11 +5443,17 @@ static void tagcache_thread(void)
 
                 if (global_settings.tagcache_autoupdate)
                 {
+                    bool marker = file_exists(TAGCACHE_UPDATE_FILE);
+                    bool update_tempbuf = false;
 #ifdef HAVE_TC_RAMCACHE
                     free_ramcache();
+                    update_tempbuf = allocate_update_tempbuf();
 #endif /* HAVE_RC_RAMCACHE */
                     check_deleted_file_refs();
-                    tagcache_build();
+                    bool success = tagcache_build();
+                    consume_update_marker(marker, success);
+                    if (update_tempbuf)
+                        free_tempbuf();
                 }
 #ifdef HAVE_TC_RAMCACHE
                 if (global_settings.tagcache_ram)
@@ -5472,7 +5553,10 @@ struct tagcache_stat* tagcache_get_stat(void)
 
 void tagcache_start_scan(void)
 {
-    queue_post(&tagcache_queue, Q_START_SCAN, 0);
+    if (file_exists(TAGCACHE_UPDATE_FILE))
+        queue_marker_update();
+    else
+        queue_post(&tagcache_queue, Q_START_SCAN, 0);
 }
 
 bool tagcache_update(void)

@@ -2328,15 +2328,15 @@
   user: core
   <source>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
   </source>
   <dest>
     *: none
-    backlight_brightness: "Luminosità"
+    backlight_brightness: "Luminosità schermo"
   </dest>
   <voice>
     *: none
-    backlight_brightness: "Luminosità"
+    backlight_brightness: "Luminosità schermo"
   </voice>
 </phrase>
 <phrase>
@@ -5687,6 +5687,20 @@
   </dest>
   <voice>
     *: "Rimuovi"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action to stop playback after the currently playing track
+  user: core
+  <source>
+    *: "Stop After Current Track"
+  </source>
+  <dest>
+    *: "Ferma dopo la traccia corrente"
+  </dest>
+  <voice>
+    *: "Ferma dopo la traccia corrente"
   </voice>
 </phrase>
 <phrase>
@@ -17241,5 +17255,90 @@
   </dest>
   <voice>
     *: "Ottimizzatore dell'equalizzatore"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DAY_BRIGHTNESS
+  desc: day backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Luminosità diurna"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Luminosità diurna"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NIGHT_BRIGHTNESS
+  desc: night backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Luminosità notturna"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Luminosità notturna"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAME_AS_DAY
+  desc: night backlight brightness follows daytime brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Same as Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Come di giorno"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Come di giorno"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_DAY_START
+  desc: start time for daytime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Inizio del giorno"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Inizio del giorno"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_NIGHT_START
+  desc: start time for nighttime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Night"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Inizio della notte"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Inizio della notte"
   </voice>
 </phrase>

@@ -2383,15 +2383,15 @@
   user: core
   <source>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
   </source>
   <dest>
     *: none
-    backlight_brightness: "Độ sáng"
+    backlight_brightness: "Độ sáng đèn nền"
   </dest>
   <voice>
     *: none
-    backlight_brightness: "Độ sáng"
+    backlight_brightness: "Độ sáng đèn nền"
   </voice>
 </phrase>
 <phrase>
@@ -5742,6 +5742,20 @@
   </dest>
   <voice>
     *: "Loại bỏ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action to stop playback after the currently playing track
+  user: core
+  <source>
+    *: "Stop After Current Track"
+  </source>
+  <dest>
+    *: "Dừng sau bản nhạc hiện tại"
+  </dest>
+  <voice>
+    *: "Dừng sau bản nhạc hiện tại"
   </voice>
 </phrase>
 <phrase>
@@ -17225,5 +17239,90 @@
   <voice>
     *: none
     recording_remote: "~remote recording screen skin"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DAY_BRIGHTNESS
+  desc: day backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Độ sáng ban ngày"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Độ sáng ban ngày"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NIGHT_BRIGHTNESS
+  desc: night backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Độ sáng ban đêm"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Độ sáng ban đêm"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAME_AS_DAY
+  desc: night backlight brightness follows daytime brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Same as Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Giống ban ngày"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Giống ban ngày"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_DAY_START
+  desc: start time for daytime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Bắt đầu ban ngày"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Bắt đầu ban ngày"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_NIGHT_START
+  desc: start time for nighttime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Night"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Bắt đầu ban đêm"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Bắt đầu ban đêm"
   </voice>
 </phrase>
