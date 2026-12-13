@@ -54,6 +54,9 @@ jobs:
           make -C build-simulator-ci -j2
           make -C build-database-ci -j2
 
+      - name: Test custom splash and target isolation
+        run: python3 .github/scripts/test-custom-splash.py --build-dir build-simulator-ci
+
       - name: Check marker recovery and brightness schedule
         run: |
           python3 .github/scripts/test-tagcache-marker.py \
@@ -136,25 +139,38 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.release-tag.outputs.tag }}
         run: |
-          version_args=()
           if [ -n "$RELEASE_VERSION" ]; then
-            version_args=("VERSION=$RELEASE_VERSION")
+            artifact_version="$RELEASE_VERSION"
+          else
+            artifact_version=$(env -u VERSION ./tools/version.sh "$GITHUB_WORKSPACE")
+          fi
+          version_args=("VERSION=$artifact_version")
+          if [ -n "$RELEASE_VERSION" ]; then
+            test_version_args=(--make-arg "VERSION=$RELEASE_VERSION")
+          else
+            test_version_args=()
           fi
           make -C build-ipodmini2g-ci -j2 "${version_args[@]}"
-          make -C build-ipodmini2g-ci zip "${version_args[@]}"
+          python3 .github/scripts/test-custom-splash.py \
+            --build-dir build-ipodmini2g-ci --native-package \
+            "${test_version_args[@]}"
+
+          # The native regression test uses a fixed version when no release
+          # version is supplied. Rebuild and package the artifact with the
+          # version chosen for this workflow run before publication.
+          make -C build-ipodmini2g-ci -j2 "${version_args[@]}"
+          make -C build-ipodmini2g-ci -j2 zip "${version_args[@]}"
 
           unzip -t build-ipodmini2g-ci/rockbox.zip
           unzip -p build-ipodmini2g-ci/rockbox.zip .rockbox/rockbox.ipod \
             | cmp - build-ipodmini2g-ci/rockbox.ipod
 
-          if [ -n "$RELEASE_VERSION" ]; then
-            info_version=$(awk -F ': ' '$1 == "Version" { print $2 }' \
-              build-ipodmini2g-ci/rockbox-info.txt)
-            if [ "$info_version" != "$RELEASE_VERSION" ]; then
-              printf 'rockbox-info.txt reports version %s, expected %s\n' \
-                "$info_version" "$RELEASE_VERSION" >&2
-              exit 1
-            fi
+          info_version=$(awk -F ': ' '$1 == "Version" { print $2 }' \
+            build-ipodmini2g-ci/rockbox-info.txt)
+          if [ "$info_version" != "$artifact_version" ]; then
+            printf 'rockbox-info.txt reports version %s, expected %s\n' \
+              "$info_version" "$artifact_version" >&2
+            exit 1
           fi
 
           (
