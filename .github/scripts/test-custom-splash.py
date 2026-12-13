@@ -5,6 +5,7 @@ import argparse
 import os
 from pathlib import Path
 import re
+import stat
 import struct
 import subprocess
 import tempfile
@@ -167,49 +168,46 @@ def test_converter_rejects_mismatched_height(temp_root, full_image):
     print("converter rejects input/header and descriptor dimension mismatches: passed")
 
 
-def test_partial_publication_recovery(build_dir, full_image, expected, temp_root,
-                                      make_args):
+def test_partial_publication_recovery(build_dir, full_image, expected, make_args):
     output_c = build_dir / "apps/bitmaps/native/rockboxlogo.138x46x2.c"
     output_h = build_dir / "bitmaps/rockboxlogo.h"
-    backup_c = temp_root / "rockboxlogo.before-partial-publication.c"
-    output_c.replace(backup_c)
-    output_c.mkdir()
-    os.utime(output_c, (1, 1))
-    recovered = False
+    output_parent = output_c.parent
+    original_mode = stat.S_IMODE(output_parent.stat().st_mode)
+    old_source = output_c.read_bytes()
     try:
+        # The converter publishes the header before the C source. Prevent it
+        # from creating the replacement C file so the previously published
+        # regular source remains beside the new header.
+        os.chmod(output_parent, original_mode & ~0o222)
         run_make(
             build_dir, "simulate failed source publication",
             f"CUSTOM_SPLASH={full_image}", *make_args,
-            expect_success=False,
+            expect_success=False, jobs=1,
         )
         header = output_h.read_text(encoding="utf-8")
         if not re.search(r"^#define BMPHEIGHT_rockboxlogo 110\s*$", header, re.M):
             raise AssertionError("partial publication did not publish the new header")
-        if not output_c.is_dir():
-            raise AssertionError("source publication failure did not leave the test sentinel")
-
-        output_c.rmdir()
-        run_make(
-            build_dir, "retry after partial source publication",
-            f"CUSTOM_SPLASH={full_image}", *make_args,
-        )
-        assert_logo(build_dir, FULL_HEIGHT, expected)
-        recovered = True
-        print("Make retries successfully after partial output publication: passed")
+        if not output_c.is_file() or output_c.read_bytes() != old_source:
+            raise AssertionError("partial publication replaced the old C source")
     finally:
-        if output_c.is_dir():
-            output_c.rmdir()
-        if not recovered and not output_c.exists() and backup_c.exists():
-            backup_c.replace(output_c)
-        if backup_c.exists():
-            backup_c.unlink()
+        os.chmod(output_parent, original_mode)
+
+    run_make(
+        build_dir, "retry after partial source publication",
+        f"CUSTOM_SPLASH={full_image}", *make_args,
+    )
+    assert_logo(build_dir, FULL_HEIGHT, expected)
+    print(
+        "Make retries with the old regular C source after partial publication: passed"
+    )
 
 
-def run_make(build_dir, label, *arguments, expect_success=True, error_text=None):
+def run_make(build_dir, label, *arguments, expect_success=True, error_text=None,
+             jobs=4):
     env = os.environ.copy()
     env.pop("CUSTOM_SPLASH", None)
     env.pop("HIDE_BOOT_VERSION", None)
-    command = ["make", "-j4", *arguments]
+    command = ["make", f"-j{jobs}", *arguments]
     result = subprocess.run(
         command, cwd=build_dir, env=env, text=True, capture_output=True,
         timeout=1800,
@@ -419,7 +417,7 @@ def test_simulator(build_dir, make_args):
             test_converter_rejects_mismatched_height(temp_root, full)
 
             test_partial_publication_recovery(
-                build_dir, full, changed_full, temp_root, make_args,
+                build_dir, full, changed_full, make_args,
             )
 
             run_make(build_dir, "failure recovery and restore stock splash", *make_args)
@@ -483,27 +481,44 @@ def test_unaffected_target():
             "CUSTOM_SPLASH=unused.bmp", "apps/main.o", expect_success=False,
             error_text="CUSTOM_SPLASH is supported only for ipodmini2g firmware and simulator builds",
         )
+        run_make(
+            build_dir, "reject boot-version option in bootloader builds",
+            "HIDE_BOOT_VERSION=1", "apps/main.o", expect_success=False,
+            error_text="HIDE_BOOT_VERSION is supported only for ipodmini2g firmware and simulator builds",
+        )
 
 
 def test_native_package(build_dir, make_args):
+    native_make_args = list(make_args)
+    if not any(argument.startswith("VERSION=") for argument in native_make_args):
+        native_make_args.append("VERSION=custom-splash-regression")
+
     with tempfile.TemporaryDirectory(prefix="rockbox-custom-splash-package-") as temp:
         temp_root = Path(temp)
         image = write_bmp(temp_root / "package splash.bmp", WIDTH, FULL_HEIGHT)
-        run_make(build_dir, "native stock firmware baseline", *make_args)
+        run_make(build_dir, "native stock firmware baseline", *native_make_args)
         stock_logo = generated_logo(build_dir)
         assert_logo(build_dir, ORDINARY_HEIGHT)
         stock_firmware = (build_dir / "rockbox.ipod").read_bytes()
         try:
             run_make(
                 build_dir, "native full-screen firmware build",
-                f"CUSTOM_SPLASH={image}", *make_args,
+                f"CUSTOM_SPLASH={image}", *native_make_args,
             )
             assert_logo(build_dir, FULL_HEIGHT, expected_pixels(FULL_HEIGHT))
             run_make(
                 build_dir, "native full-screen ZIP packaging", "zip",
-                f"CUSTOM_SPLASH={image}", *make_args,
+                f"CUSTOM_SPLASH={image}", *native_make_args,
             )
             firmware = (build_dir / "rockbox.ipod").read_bytes()
+            if firmware == stock_firmware:
+                raise AssertionError(
+                    "native full-screen firmware is identical to the stock baseline"
+                )
+            if expected_pixels(FULL_HEIGHT) not in firmware:
+                raise AssertionError(
+                    "native full-screen firmware omits the expected packed splash pixels"
+                )
             with zipfile.ZipFile(build_dir / "rockbox.zip") as package:
                 packaged_firmware = package.read(".rockbox/rockbox.ipod")
                 bad_entry = package.testzip()
@@ -513,13 +528,29 @@ def test_native_package(build_dir, make_args):
                 raise AssertionError("ZIP firmware differs from rockbox.ipod")
             print("full-screen firmware ZIP contains the built firmware: passed")
         finally:
-            run_make(build_dir, "restore default native build state", *make_args)
+            run_make(
+                build_dir, "restore default native build state", *native_make_args,
+            )
             if generated_logo(build_dir) != stock_logo:
                 raise AssertionError("native stock logo was not restored after full-screen test")
             assert_logo(build_dir, ORDINARY_HEIGHT)
-            if (build_dir / "rockbox.ipod").read_bytes() != stock_firmware:
-                raise AssertionError("native stock firmware differs after splash restoration")
-            run_make(build_dir, "restore default native ZIP package", "zip", *make_args)
+            restored_firmware = (build_dir / "rockbox.ipod").read_bytes()
+            if restored_firmware != stock_firmware:
+                mismatch = next(
+                    (index for index, (before, after) in enumerate(
+                        zip(stock_firmware, restored_firmware)
+                    ) if before != after),
+                    min(len(stock_firmware), len(restored_firmware)),
+                )
+                raise AssertionError(
+                    "native stock firmware differs after splash restoration "
+                    f"(sizes {len(stock_firmware)}/{len(restored_firmware)}, "
+                    f"first difference at 0x{mismatch:x})"
+                )
+            run_make(
+                build_dir, "restore default native ZIP package", "zip",
+                *native_make_args,
+            )
             with zipfile.ZipFile(build_dir / "rockbox.zip") as package:
                 packaged_firmware = package.read(".rockbox/rockbox.ipod")
                 bad_entry = package.testzip()
