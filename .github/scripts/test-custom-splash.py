@@ -559,6 +559,31 @@ def test_native_package(build_dir, make_args):
             if packaged_firmware != stock_firmware:
                 raise AssertionError("restored stock ZIP does not contain baseline firmware")
 
+    run_make(
+        build_dir, "restore ordinary native firmware build", *make_args,
+    )
+    assert_logo(build_dir, ORDINARY_HEIGHT)
+    run_make(
+        build_dir, "restore ordinary native ZIP package", "zip", *make_args,
+    )
+    ordinary_firmware = (build_dir / "rockbox.ipod").read_bytes()
+    ordinary_info = (build_dir / "rockbox-info.txt").read_text(encoding="utf-8")
+    if not any(argument.startswith("VERSION=") for argument in make_args):
+        if "custom-splash-regression" in ordinary_info:
+            raise AssertionError(
+                "ordinary native firmware retained the regression-test version"
+            )
+    with zipfile.ZipFile(build_dir / "rockbox.zip") as package:
+        packaged_firmware = package.read(".rockbox/rockbox.ipod")
+        packaged_info = package.read(".rockbox/rockbox-info.txt").decode("utf-8")
+        bad_entry = package.testzip()
+    if bad_entry:
+        raise AssertionError(f"ordinary native ZIP CRC failed for {bad_entry}")
+    if packaged_firmware != ordinary_firmware:
+        raise AssertionError("ordinary native ZIP does not contain the final firmware")
+    if packaged_info != ordinary_info:
+        raise AssertionError("ordinary native ZIP does not contain the final version info")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
