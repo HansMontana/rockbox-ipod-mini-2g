@@ -395,6 +395,7 @@ def run_plugin_brightness_api_case(simulator, root, shim):
         "    quit 1",
         "  end",
         '  printf "PLUGIN_NEGATIVE_CLAMP=%d\\n", val',
+        "  set backlight_next_scheduled_update = current_tick + 100000",
         "  call rockbox_api.backlight_restore_scheduled_brightness()",
         "  set $stage = 2",
         "  continue",
