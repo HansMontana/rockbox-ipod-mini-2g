@@ -72,3 +72,7 @@ For automatic draft releases, artifact checks, and rollback, see [Releasing](rel
 - [License text in this repository](../docs/COPYING) and licensing notices in individual components
 
 Rockbox and its components retain their respective upstream copyrights, attributions, and licenses. This fork does not introduce a new license.
+
+## Plugin compatibility
+
+Use plugins built for the matching fork firmware. The fork uses `-1` in `backlight_set_brightness` to restore scheduled brightness; older binaries expecting the previous negative-value behavior are not guaranteed compatible. The plugin loader may still accept same-version binaries because this semantic change did not alter the API version.
