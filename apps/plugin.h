@@ -178,9 +178,14 @@ int plugin_open(const char *plugin, const char *parameter);
 #define PLUGIN_MAGIC 0x526F634B /* RocK */
 
 /*
- * Increment the upstream API baseline whenever upstream changes the plugin
- * ABI. On the scheduled-brightness target, the high bit marks the fork API
- * namespace and the low bits track its API revision.
+ * The plugin ABI includes plugin_api and plugin-visible user_settings layouts,
+ * plus numeric LANG_* IDs compiled into plugins. Preserve the supported
+ * upstream prefix and target-specific language mapping; keep fork-specific
+ * members and phrases after them. On the scheduled-brightness target, the high
+ * bit marks the fork namespace and the low bits track its independent ABI
+ * revision. Update the upstream baseline with upstream ABI changes and bump
+ * the fork revision before releasing incompatible layout or language-ID
+ * changes.
  */
 #define PLUGIN_API_VERSION_UPSTREAM 287
 #define PLUGIN_API_VERSION_FORK_MARKER 0x8000
