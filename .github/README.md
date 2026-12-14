@@ -75,4 +75,4 @@ Rockbox and its components retain their respective upstream copyrights, attribut
 
 ## Plugin compatibility
 
-Use plugins built for the matching fork firmware. The fork uses `-1` in `backlight_set_brightness` to restore scheduled brightness; older binaries expecting the previous negative-value behavior are not guaranteed compatible. The plugin loader may still accept same-version binaries because this semantic change did not alter the API version.
+Use plugins built for the matching fork firmware. The fork uses `-1` in `backlight_set_brightness` to restore scheduled brightness; previously, negative inputs (including `-1`) were clamped to minimum brightness, so older binaries relying on that behavior are not guaranteed compatible. The plugin loader may still accept same-version binaries because this semantic change did not alter the API version.
