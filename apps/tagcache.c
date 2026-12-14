@@ -817,6 +817,25 @@ static void free_tempbuf(void)
     tempbuf_size = 0;
 }
 
+#ifndef __PCTOOL__
+/* RAM-cache builds without dircache need a core buffer only for commit. */
+static bool allocate_update_tempbuf(void)
+{
+#ifdef HAVE_TC_RAMCACHE
+    if (global_settings.tagcache_ram)
+    {
+#ifdef HAVE_DIRCACHE
+        if (global_settings.dircache)
+            return false;
+#endif
+        allocate_tempbuf();
+        return tempbuf_size > 0;
+    }
+#endif
+    return false;
+}
+#endif
+
 #if defined(HAVE_TC_RAMCACHE) && defined(HAVE_DIRCACHE)
 /* find the ramcache entry corresponding to the file indicated by
  * filename and dc (it's corresponding dircache id). */
@@ -5033,10 +5052,15 @@ bool do_tagcache_build(const char *path[])
         logf("committing cache waiting from an interrupted build");
 #ifdef __PCTOOL__
         allocate_tempbuf();
+#else
+        bool tempbuf_allocated = allocate_update_tempbuf();
 #endif
         commit();
 #ifdef __PCTOOL__
         free_tempbuf();
+#else
+        if (tempbuf_allocated)
+            free_tempbuf();
 #endif
         cachefd = open_db_fd(TAGCACHE_FILE_TEMP, O_RDONLY);
         if (cachefd >= 0)
@@ -5173,6 +5197,8 @@ commit:
     /* Commit changes to the database. */
 #ifdef __PCTOOL__
     allocate_tempbuf();
+#else
+    bool tempbuf_allocated = allocate_update_tempbuf();
 #endif
     bool success = commit();
     if (success)
@@ -5181,6 +5207,9 @@ commit:
     }
 #ifdef __PCTOOL__
     free_tempbuf();
+#else
+    if (tempbuf_allocated)
+        free_tempbuf();
 #endif
 
 #ifdef HAVE_TC_RAMCACHE
@@ -5267,22 +5296,6 @@ static bool NO_INLINE db_file_exists(const char* filename)
     snprintf(buf, sizeof(buf), "%s/%s", tc_stat.db_path, filename);
 
     return file_exists(buf);
-}
-
-static bool allocate_update_tempbuf(void)
-{
-#ifdef HAVE_TC_RAMCACHE
-    if (global_settings.tagcache_ram)
-    {
-#ifdef HAVE_DIRCACHE
-        if (global_settings.dircache)
-            return false;
-#endif
-        allocate_tempbuf();
-        return tempbuf_size > 0;
-    }
-#endif
-    return false;
 }
 
 static bool marker_update_queued;
@@ -5394,8 +5407,6 @@ static void tagcache_thread(void)
             case Q_UPDATE:
             case Q_MARKER_UPDATE:
             {
-                bool update_tempbuf = false;
-
                 if (ev.id == Q_MARKER_UPDATE &&
                     !file_exists(TAGCACHE_UPDATE_FILE))
                 {
@@ -5406,7 +5417,6 @@ static void tagcache_thread(void)
                 bool marker = file_exists(TAGCACHE_UPDATE_FILE);
 #ifdef HAVE_TC_RAMCACHE
                 free_ramcache();
-                update_tempbuf = allocate_update_tempbuf();
 #endif
                 if (ev.id == Q_REBUILD)
                 {
@@ -5421,8 +5431,6 @@ static void tagcache_thread(void)
                 if (consume_update_marker(marker, success))
                     /* Avoid repeating this build through autoupdate. */
                     check_done = true;
-                if (update_tempbuf)
-                    free_tempbuf();
 #ifdef HAVE_TC_RAMCACHE
                 if (global_settings.tagcache_ram)
                 {
@@ -5444,16 +5452,12 @@ static void tagcache_thread(void)
                 if (global_settings.tagcache_autoupdate)
                 {
                     bool marker = file_exists(TAGCACHE_UPDATE_FILE);
-                    bool update_tempbuf = false;
 #ifdef HAVE_TC_RAMCACHE
                     free_ramcache();
-                    update_tempbuf = allocate_update_tempbuf();
 #endif /* HAVE_RC_RAMCACHE */
                     check_deleted_file_refs();
                     bool success = tagcache_build();
                     consume_update_marker(marker, success);
-                    if (update_tempbuf)
-                        free_tempbuf();
                 }
 #ifdef HAVE_TC_RAMCACHE
                 if (global_settings.tagcache_ram)

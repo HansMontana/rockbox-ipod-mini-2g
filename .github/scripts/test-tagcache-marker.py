@@ -4,6 +4,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -46,6 +47,94 @@ def stop_simulator(process):
     process.log.close()
 
 
+def run_tempbuf_lifetime_case(database_tool, simulator, parent):
+    root = parent / "tempbuf-lifetime"
+    rockbox = root / ".rockbox"
+    rockbox.mkdir(parents=True)
+    (rockbox / "database.ignore").touch()
+    (rockbox / "config.cfg").write_text("tagcache_ram: on\n")
+    with wave.open(str(root / "initial.wav"), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(b"\0\0" * 8000)
+    subprocess.run([str(database_tool)], cwd=root, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    shutil.copyfile(root / "initial.wav", root / "new-episode.wav")
+    marker = rockbox / "tagcache_update.pending"
+    marker.touch()
+
+    commands = [
+        "set pagination off",
+        "set confirm off",
+        "set env SDL_VIDEODRIVER dummy",
+        "set env SDL_AUDIODRIVER dummy",
+        "set env TZ UTC",
+        "handle SIGUSR1 nostop noprint pass",
+        "handle SIGUSR2 nostop noprint pass",
+        "break check_dir",
+        "commands",
+        "silent",
+        'printf \"TAGCACHE_SCAN_TEMPBUF=%zu\\n\", tempbuf_size',
+        "continue",
+        "end",
+        "break commit",
+        "commands",
+        "silent",
+        'printf \"TAGCACHE_COMMIT_TEMPBUF=%zu\\n\", tempbuf_size',
+        "continue",
+        "end",
+        "break load_ramcache",
+        "commands",
+        "silent",
+        'printf \"TAGCACHE_AFTER_BUILD_TEMPBUF=%zu\\n\", tempbuf_size',
+        "quit",
+        "end",
+        f"run --root {root} --nobackground",
+    ]
+    gdb_script = root / "tempbuf-lifetime.gdb"
+    gdb_script.write_text("\n".join(commands) + "\n", encoding="utf-8")
+    try:
+        result = subprocess.run(
+            ["gdb", "-q", "-batch", "-x", str(gdb_script), str(simulator)],
+            cwd=root, text=True, capture_output=True, timeout=60, check=True,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(
+            "timed out instrumenting TagCache tempbuf lifetime\n"
+            f"stdout:\n{error.stdout}\nstderr:\n{error.stderr}"
+        ) from error
+
+    scan_sizes = [int(size) for size in re.findall(
+        r"TAGCACHE_SCAN_TEMPBUF=(\d+)", result.stdout
+    )]
+    commit_sizes = [int(size) for size in re.findall(
+        r"TAGCACHE_COMMIT_TEMPBUF=(\d+)", result.stdout
+    )]
+    after_build = re.findall(
+        r"TAGCACHE_AFTER_BUILD_TEMPBUF=(\d+)", result.stdout
+    )
+    if not scan_sizes or any(scan_sizes):
+        raise AssertionError(
+            "TagCache held its temporary commit buffer during media scanning\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
+    if not commit_sizes or not any(commit_sizes):
+        raise AssertionError(
+            "TagCache did not acquire its temporary buffer for commit\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
+    if after_build != ["0"]:
+        raise AssertionError(
+            "TagCache did not release its temporary buffer after the build\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
+    if marker.exists():
+        raise AssertionError("successful instrumented update retained its marker")
+    print("TagCache tempbuf absent during scan, acquired for commit, released after build")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database_tool", type=Path)
@@ -56,6 +145,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="rockbox-marker-") as temp:
         root = Path(temp)
+        run_tempbuf_lifetime_case(database_tool, simulator, root)
         rockbox = root / ".rockbox"
         rockbox.mkdir()
         (rockbox / "database.ignore").touch()
