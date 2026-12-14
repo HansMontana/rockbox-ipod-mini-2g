@@ -203,8 +203,20 @@ static bool wps_stop_after_current_track(void)
     if (!(audio_status() & AUDIO_STATUS_PLAY))
         return false;
 
-    if (!yesno_pop_confirm(ID2P(LANG_STOP_AFTER_CURRENT_TRACK)))
+    const char *lines[] = {
+        ID2P(LANG_KEEP_CURRENT_TRACK_CONFIRM_1),
+        ID2P(LANG_KEEP_CURRENT_TRACK_CONFIRM_2),
+    };
+    const struct text_message message = {lines, 2};
+    bool confirmed = gui_syncyesno_run(&message, NULL, NULL) == YESNO_YES;
+    FOR_NB_SCREENS(i)
+        screens[i].clear_viewport();
+
+    if (!confirmed)
+    {
+        splash(HZ, ID2P(LANG_CANCEL));
         return false;
+    }
 
     playlist_set_stop_after_current_track(true);
     if (playlist_remove_all_tracks(NULL) < 0)

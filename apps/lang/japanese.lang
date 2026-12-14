@@ -5764,16 +5764,16 @@
 </phrase>
 <phrase>
   id: LANG_STOP_AFTER_CURRENT_TRACK
-  desc: WPS context-menu action to stop playback after the currently playing track
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
   user: core
   <source>
-    *: "Stop After Current Track"
+    *: "Keep Only Current Track"
   </source>
   <dest>
-    *: "現在のトラック終了後に停止"
+    *: "現在の曲だけ残す"
   </dest>
   <voice>
-    *: "現在のトラック終了後に停止"
+    *: "現在の曲だけ残す"
   </voice>
 </phrase>
 <phrase>
@@ -16624,5 +16624,33 @@
   <voice>
     *: none
     ipodmini2g: "夜の開始時刻"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "他の曲をすべて"
+  </dest>
+  <voice>
+    *: "他の曲をすべて"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "リストから外しますか？"
+  </dest>
+  <voice>
+    *: "リストから外しますか？"
   </voice>
 </phrase>

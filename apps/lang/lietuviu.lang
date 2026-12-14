@@ -6283,16 +6283,16 @@
 </phrase>
 <phrase>
   id: LANG_STOP_AFTER_CURRENT_TRACK
-  desc: WPS context-menu action to stop playback after the currently playing track
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
   user: core
   <source>
-    *: "Stop After Current Track"
+    *: "Keep Only Current Track"
   </source>
   <dest>
-    *: "Stabdyti po dabartinio kūrinio"
+    *: "Palikti tik dabartinį kūrinį"
   </dest>
   <voice>
-    *: "Stabdyti po dabartinio kūrinio"
+    *: "Palikti tik dabartinį kūrinį"
   </voice>
 </phrase>
 <phrase>
@@ -11108,5 +11108,33 @@
   <voice>
     *: none
     ipodmini2g: "Nakties pradžia"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "Pašalinti visus"
+  </dest>
+  <voice>
+    *: "Pašalinti visus"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "kitus kūrinius?"
+  </dest>
+  <voice>
+    *: "kitus kūrinius?"
   </voice>
 </phrase>

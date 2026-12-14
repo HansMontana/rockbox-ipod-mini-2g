@@ -5675,16 +5675,16 @@
 </phrase>
 <phrase>
   id: LANG_STOP_AFTER_CURRENT_TRACK
-  desc: WPS context-menu action to stop playback after the currently playing track
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
   user: core
   <source>
-    *: "Stop After Current Track"
+    *: "Keep Only Current Track"
   </source>
   <dest>
-    *: "Leállítás az aktuális szám után"
+    *: "Csak a jelenlegi szám maradjon"
   </dest>
   <voice>
-    *: "Leállítás az aktuális szám után"
+    *: "Csak a jelenlegi szám maradjon"
   </voice>
 </phrase>
 <phrase>
@@ -17226,5 +17226,33 @@
   <voice>
     *: none
     ipodmini2g: "Éjszaka kezdete"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "Eltávolítani az összes"
+  </dest>
+  <voice>
+    *: "Eltávolítani az összes"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "többi számot?"
+  </dest>
+  <voice>
+    *: "többi számot?"
   </voice>
 </phrase>

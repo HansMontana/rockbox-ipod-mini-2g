@@ -5704,16 +5704,16 @@
 </phrase>
 <phrase>
   id: LANG_STOP_AFTER_CURRENT_TRACK
-  desc: WPS context-menu action to stop playback after the currently playing track
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
   user: core
   <source>
-    *: "Stop After Current Track"
+    *: "Keep Only Current Track"
   </source>
   <dest>
-    *: "Зупинити після поточного треку"
+    *: "Залишити лише поточний трек"
   </dest>
   <voice>
-    *: "Зупинити після поточного треку"
+    *: "Залишити лише поточний трек"
   </voice>
 </phrase>
 <phrase>
@@ -17339,5 +17339,33 @@
   <voice>
     *: none
     ipodmini2g: "Початок ночі"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "Прибрати всі"
+  </dest>
+  <voice>
+    *: "Прибрати всі"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "інші треки?"
+  </dest>
+  <voice>
+    *: "інші треки?"
   </voice>
 </phrase>
