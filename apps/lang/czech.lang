@@ -6216,16 +6216,16 @@
 </phrase>
 <phrase>
   id: LANG_STOP_AFTER_CURRENT_TRACK
-  desc: WPS context-menu action to stop playback after the currently playing track
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
   user: core
   <source>
-    *: "Stop After Current Track"
+    *: "Keep Only Current Track"
   </source>
   <dest>
-    *: "Zastavit po aktuální skladbě"
+    *: "Ponechat jen aktuální skladbu"
   </dest>
   <voice>
-    *: "Zastavit po aktuální skladbě"
+    *: "Ponechat jen aktuální skladbu"
   </voice>
 </phrase>
 <phrase>
@@ -14564,5 +14564,33 @@
   <voice>
     *: none
     ipodmini2g: "Začátek noci"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "Odebrat všechny"
+  </dest>
+  <voice>
+    *: "Odebrat všechny"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "ostatní skladby?"
+  </dest>
+  <voice>
+    *: "ostatní skladby?"
   </voice>
 </phrase>
