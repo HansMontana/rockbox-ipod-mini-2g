@@ -75,4 +75,6 @@ Rockbox and its components retain their respective upstream copyrights, attribut
 
 ## Plugin compatibility
 
-Use plugins built for the matching fork firmware. The fork uses `-1` in `backlight_set_brightness` to restore scheduled brightness; previously, negative inputs (including `-1`) were clamped to minimum brightness, so older binaries relying on that behavior are not guaranteed compatible. The plugin loader may still accept same-version binaries because this semantic change did not alter the API version.
+The iPod mini 2G firmware accepts plugins built for the incorporated upstream API-287 layout when their recorded API table fits that verified upstream prefix. Fork-specific brightness API entries and settings are appended, preserving upstream offsets. Fork-built plugins use API version `0x8120`: the high bit marks the fork namespace and the low bits identify its API revision. This distinguishes the fork from upstream's current low-valued sequential versions; revisit the marker if upstream ever uses the high-bit range.
+
+`backlight_set_brightness` retains normal Rockbox behavior: negative values, including `-1`, clamp to minimum brightness. A separate `backlight_restore_scheduled_brightness` plugin callback releases the fork's brightness override and resumes the schedule. Rebuild plugins bundled with older fork firmware: their API-287 table includes an in-structure brightness entry and is rejected by the upstream-prefix size check. The version and size checks identify the supported API layout, not the provenance of every possible third-party binary.

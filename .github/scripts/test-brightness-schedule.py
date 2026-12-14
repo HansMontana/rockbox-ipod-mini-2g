@@ -358,6 +358,68 @@ def run_preview_override_case(simulator, root, shim):
     print("preview and plugin overrides retain preview brightness until released")
 
 
+def run_plugin_brightness_api_case(simulator, root, shim):
+    rockbox = root / ".rockbox"
+    rockbox.mkdir(parents=True)
+    (rockbox / "config.cfg").write_text(
+        "brightness: 60\nnight brightness: 20\n"
+        "backlight day start: 360\nbacklight night start: 1320\n",
+        encoding="utf-8",
+    )
+    day_end = calendar.timegm(datetime(2026, 12, 8, 21, 59, 57).timetuple())
+    night = calendar.timegm(datetime(2026, 12, 8, 22, 0).timetuple())
+    script = root / "plugin-brightness-api.gdb"
+    script.write_text("\n".join((
+        "set pagination off", "set confirm off",
+        "set env SDL_VIDEODRIVER dummy", "set env SDL_AUDIODRIVER dummy",
+        "set env TZ UTC", f"set env LD_PRELOAD {shim}",
+        f"set env ROCKBOX_TEST_TIME {day_end}",
+        "set env ROCKBOX_TEST_ADVANCE_AFTER 3",
+        f"set env ROCKBOX_TEST_ADVANCE_TO {night}",
+        "handle SIGUSR1 nostop noprint pass",
+        "handle SIGUSR2 nostop noprint pass",
+        "set $stage = 0",
+        "break backlight_update_scheduled_brightness",
+        "commands", "silent",
+        "set $now = get_time()",
+        "if $stage == 0 && $now->tm_hour >= 22",
+        "  set $stage = 1",
+        "  call rockbox_api.backlight_set_brightness(-1)",
+        "end",
+        "continue", "end",
+        "break backlight_apply_brightness",
+        "commands", "silent",
+        "if $stage == 1 && val == 1",
+        "  if !backlight_plugin_override",
+        '    printf "negative brightness did not set plugin override\\n"',
+        "    quit 1",
+        "  end",
+        '  printf "PLUGIN_NEGATIVE_CLAMP=%d\\n", val',
+        "  call rockbox_api.backlight_restore_scheduled_brightness()",
+        "  set $stage = 2",
+        "  continue",
+        "end",
+        "if $stage == 2 && val == 20 && !backlight_plugin_override",
+        '  printf "PLUGIN_SCHEDULE_RESTORED=%d\\n", val',
+        "  quit",
+        "end",
+        "continue", "end",
+        f"run --root {root} --nobackground",
+    )) + "\n", encoding="utf-8")
+    result = subprocess.run(["gdb", "-q", "-batch", "-x", str(script),
+                             str(simulator)], cwd=root, text=True,
+                            capture_output=True, timeout=30)
+    if result.returncode:
+        raise AssertionError("plugin brightness API simulator check failed\n"
+                             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}")
+    for expected in ("PLUGIN_NEGATIVE_CLAMP=1\n",
+                     "PLUGIN_SCHEDULE_RESTORED=20\n"):
+        if expected not in result.stdout:
+            raise AssertionError(f"missing {expected.strip()}\n"
+                                 f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}")
+    print("plugin brightness API clamps -1 and explicitly restores schedule")
+
+
 def run_inactive_backlight_case(simulator, root, shim):
     rockbox = root / ".rockbox"
     rockbox.mkdir(parents=True)
@@ -458,6 +520,7 @@ def main():
         run_settings_persistence_case(simulator, root / "settings", shim)
         run_initial_preview_case(simulator, root / "initial-preview", shim)
         run_preview_override_case(simulator, root / "preview-override", shim)
+        run_plugin_brightness_api_case(simulator, root / "plugin-api", shim)
         run_inactive_backlight_case(simulator, root / "inactive", shim)
 
 

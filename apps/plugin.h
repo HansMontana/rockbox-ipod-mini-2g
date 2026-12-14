@@ -28,6 +28,7 @@
 
 #include <stdbool.h>
 #include <inttypes.h>
+#include <stddef.h>
 #include <sys/types.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -177,15 +178,24 @@ int plugin_open(const char *plugin, const char *parameter);
 #define PLUGIN_MAGIC 0x526F634B /* RocK */
 
 /*
- * Increment this whenever a change breaks the plugin ABI,
- * when this happens please take the opportunity to sort in
- * any new functions "waiting" at the end of the list.
+ * Increment the upstream API baseline whenever upstream changes the plugin
+ * ABI. On the scheduled-brightness target, the high bit marks the fork API
+ * namespace and the low bits track its API revision.
  */
-#define PLUGIN_API_VERSION 287
+#define PLUGIN_API_VERSION_UPSTREAM 287
+#define PLUGIN_API_VERSION_FORK_MARKER 0x8000
 
 #ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
-/* Internal plugin API sentinel: restore the active scheduled brightness. */
-#define BACKLIGHT_BRIGHTNESS_USE_SETTING (-1)
+/* Keep fork API versions in the high-bit namespace of this unsigned-short
+ * field. The low bits track the upstream API baseline plus fork extensions. */
+#define PLUGIN_API_VERSION_FORK_BASE (PLUGIN_API_VERSION_UPSTREAM + 1)
+#if PLUGIN_API_VERSION_FORK_BASE >= PLUGIN_API_VERSION_FORK_MARKER
+#error Fork plugin API version exceeds its reserved namespace
+#endif
+#define PLUGIN_API_VERSION (PLUGIN_API_VERSION_FORK_MARKER | \
+                            PLUGIN_API_VERSION_FORK_BASE)
+#else
+#define PLUGIN_API_VERSION PLUGIN_API_VERSION_UPSTREAM
 #endif
 
 /* 239 Marks the removal of ARCHOS HWCODEC and CHARCELL */
@@ -210,11 +220,10 @@ enum plugin_tsr_status {
     PLUGIN_TSR_TERMINATE,    /* TSR exits and will not be restarted */
 };
 
-/* NOTE: To support backwards compatibility, only add new functions at
-         the end of the structure.  Every time you add a new function,
-         remember to increase PLUGIN_API_VERSION.  If you make changes to the
-         existing APIs then also update PLUGIN_MIN_API_VERSION to current
-         version
+/* NOTE: To support backwards compatibility, only append new functions.
+ * Increment PLUGIN_API_VERSION_UPSTREAM for upstream ABI changes. Fork-only
+ * additions on the scheduled-brightness target use the marked fork version;
+ * update its base revision and the compatibility checks when extending it.
  */
 struct plugin_api {
     const char *rbversion;
@@ -385,7 +394,9 @@ struct plugin_api {
     void (*backlight_set_on_button_hold)(int index);
     void (*backlight_set_timeout)(int index);
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
+#ifndef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
     void (*backlight_set_brightness)(int val);
+#endif /* !HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS */
 #endif /* HAVE_BACKLIGHT_BRIGHTNESS */
 #if CONFIG_CHARGING
     void (*backlight_set_timeout_plugged)(int index);
@@ -1075,7 +1086,51 @@ struct plugin_api {
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
     bool (*lcd_active)(void);
 #endif
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+    /* Fork extensions: keep these after all upstream API entries. */
+    void (*backlight_set_brightness)(int val);
+    void (*backlight_restore_scheduled_brightness)(void);
+#endif
 };
+
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+#if PLUGIN_API_VERSION > 0xffff
+#error Fork plugin API version does not fit its 16-bit header field
+#endif
+#define PLUGIN_API_VERSION_COMPATIBLE(api_version, api_size) \
+    (((api_version) == PLUGIN_API_VERSION && \
+      (api_size) <= sizeof(struct plugin_api) && \
+      (api_size) >= offsetof(struct plugin_api, \
+                              backlight_restore_scheduled_brightness) + \
+                   sizeof(((struct plugin_api *)0)-> \
+                          backlight_restore_scheduled_brightness)) || \
+     ((api_version) == PLUGIN_API_VERSION_UPSTREAM && \
+      (api_size) <= offsetof(struct plugin_api, backlight_set_brightness)))
+
+_Static_assert(PLUGIN_API_VERSION_FORK_BASE ==
+               PLUGIN_API_VERSION_UPSTREAM + 1,
+               "fork plugin API revision must follow its upstream baseline");
+_Static_assert((PLUGIN_API_VERSION & PLUGIN_API_VERSION_FORK_MARKER) != 0,
+               "fork plugin API must use its marked namespace");
+_Static_assert(PLUGIN_API_VERSION <= 0xffff,
+               "fork plugin API version must fit the 16-bit header field");
+_Static_assert(PLUGIN_API_VERSION_COMPATIBLE(PLUGIN_API_VERSION,
+                                             sizeof(struct plugin_api)),
+               "current fork plugin API must be accepted");
+_Static_assert(PLUGIN_API_VERSION_COMPATIBLE(
+                   PLUGIN_API_VERSION_UPSTREAM,
+                   offsetof(struct plugin_api, backlight_set_brightness)),
+               "verified upstream plugin API prefix must be accepted");
+_Static_assert(!PLUGIN_API_VERSION_COMPATIBLE(
+                   PLUGIN_API_VERSION_UPSTREAM,
+                   offsetof(struct plugin_api, backlight_set_brightness) +
+                   sizeof(((struct plugin_api *)0)->backlight_set_brightness)),
+               "pre-fork API-287 layout must not be accepted as upstream");
+#else
+#define PLUGIN_API_VERSION_COMPATIBLE(api_version, api_size) \
+    ((api_version) == PLUGIN_API_VERSION && \
+     (api_size) <= sizeof(struct plugin_api))
+#endif
 
 /* plugin header */
 struct plugin_header {

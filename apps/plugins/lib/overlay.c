@@ -82,8 +82,7 @@ enum plugin_status run_overlay(const void* parameter,
         goto error_close;
     }
 
-    if (hdr->api_version != PLUGIN_API_VERSION ||
-        p_hdr->api_size > sizeof(struct plugin_api))
+    if (!PLUGIN_API_VERSION_COMPATIBLE(hdr->api_version, p_hdr->api_size))
     {
         rb->splashf(2*HZ, "%s overlay: Incompatible version.", name);
         goto error_close;
