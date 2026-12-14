@@ -457,6 +457,14 @@ static void backlight_release_timer(void)
 
 static void backlight_dim(int value)
 {
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+    /* A steady partial target already has the requested PWM waveform. */
+    if (value == bl_dim_target && !bl_dim_timer_failed &&
+        bl_dim_step == 0 && bl_timer_active &&
+        bl_dim_current == value && bl_dim_fraction == (value<<16))
+        return;
+#endif
+
     /* protect from extraneous calls with the same target value */
     if (value == bl_dim_target && !bl_dim_timer_failed && bl_dim_step != 0)
         return;
@@ -465,7 +473,26 @@ static void backlight_dim(int value)
 
     backlight_update_dim_step();
 
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+    if (bl_dim_step == 0 && value > 0 && value < BL_PWM_COUNT)
+    {
+        /* Apply partial brightness immediately, then keep PWM running. */
+        if (bl_timer_active)
+        {
+#ifdef _BACKLIGHT_FADE_BOOST
+            cpu_boost(false);
+#endif
+            timer_unregister();
+            bl_timer_active = false;
+        }
+        bl_dim_current = value;
+        bl_dim_fraction = (value<<16);
+        bl_dim_state = DIM_STATE_START;
+    }
+    else if (bl_dim_step == 0)
+#else
     if (bl_dim_step == 0)
+#endif
     {
         if (bl_timer_active)
         {
@@ -503,6 +530,14 @@ static void backlight_dim(int value)
     }
 }
 
+#ifdef BACKLIGHT_USES_PWM_BRIGHTNESS
+static void backlight_retry_failed_dim(void)
+{
+    if (bl_dim_timer_failed)
+        backlight_dim(bl_dim_target);
+}
+#endif
+
 static void backlight_setup_fade_up(void)
 {
 #ifdef BACKLIGHT_BRIGHTNESS_PWM
@@ -520,12 +555,7 @@ static void backlight_setup_fade_up(void)
     }
     else
     {
-        bl_dim_target = target;
-        bl_dim_step = 0;
-        bl_dim_timer_failed = false;
-        bl_dim_fraction = (target<<16);
-        bl_dim_current = target;
-        _backlight_on_normal();
+        backlight_dim(target);
     }
 }
 
@@ -884,8 +914,7 @@ void backlight_thread(void)
                 break;
             case SYS_TIMEOUT:
 #ifdef BACKLIGHT_USES_PWM_BRIGHTNESS
-                if (bl_dim_timer_failed)
-                    backlight_dim(bl_dim_target);
+                backlight_retry_failed_dim();
 #endif
                 backlight_handle_timeout();
                 break;

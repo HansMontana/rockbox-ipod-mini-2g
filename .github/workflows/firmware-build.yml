@@ -54,6 +54,11 @@ jobs:
           make -C build-simulator-ci -j2
           make -C build-database-ci -j2
 
+      - name: Test PWM brightness state machine
+        run: |
+          python3 .github/scripts/test-backlight-pwm.py \
+            --build-dir build-simulator-ci
+
       - name: Test custom splash and target isolation
         run: python3 .github/scripts/test-custom-splash.py --build-dir build-simulator-ci
 
@@ -178,6 +183,13 @@ jobs:
             sha256sum rockbox.ipod rockbox.zip rockbox-info.txt > SHA256SUMS
             sha256sum -c SHA256SUMS
           )
+
+      - name: Compile PWM fade target without brightness extension
+        run: |
+          mkdir -p build-ipodvideo-ci
+          cd build-ipodvideo-ci
+          ../tools/configure --target=ipodvideo --type=n
+          make -j2 "$PWD/firmware/backlight.o"
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
