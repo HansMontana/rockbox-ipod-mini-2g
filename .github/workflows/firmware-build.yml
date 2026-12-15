@@ -184,12 +184,20 @@ jobs:
             sha256sum -c SHA256SUMS
           )
 
+      - name: Check upstream plugin language ID compatibility
+        run: python3 .github/scripts/test-plugin-language-ids.py build-ipodmini2g-ci/lang_enum.h
+
       - name: Compile PWM fade target without brightness extension
         run: |
           mkdir -p build-ipodvideo-ci
           cd build-ipodvideo-ci
           ../tools/configure --target=ipodvideo --type=n
           make -j2 "$PWD/firmware/backlight.o"
+
+      - name: Check unaffected target plugin language IDs
+        run: >-
+          python3 .github/scripts/test-plugin-language-ids.py
+          --target=ipodvideo build-ipodvideo-ci/lang_enum.h
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4

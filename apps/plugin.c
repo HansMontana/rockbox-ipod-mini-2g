@@ -186,18 +186,16 @@ static void plugin_check_open_close__exit(void)
 
 #endif /* HAVE_PLUGIN_CHECK_OPEN_CLOSE */
 
-#ifdef HAVE_BACKLIGHT_BRIGHTNESS
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
 static void plugin_backlight_set_brightness(int brightness)
 {
-#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
-    if (brightness == BACKLIGHT_BRIGHTNESS_USE_SETTING)
-    {
-        backlight_day_night_plugin_override(false);
-        return;
-    }
     backlight_day_night_plugin_override(true);
-#endif
     backlight_set_brightness(brightness);
+}
+
+static void plugin_backlight_restore_scheduled_brightness(void)
+{
+    backlight_day_night_plugin_override(false);
 }
 #endif
 
@@ -342,7 +340,9 @@ static const struct plugin_api rockbox_api = {
     backlight_set_on_button_hold,
     backlight_set_timeout,
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
-    plugin_backlight_set_brightness,
+#ifndef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+    backlight_set_brightness,
+#endif /* !HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS */
 #endif /* HAVE_BACKLIGHT_BRIGHTNESS */
 
 #if CONFIG_CHARGING
@@ -920,6 +920,10 @@ static const struct plugin_api rockbox_api = {
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
     lcd_active,
 #endif
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+    plugin_backlight_set_brightness,
+    plugin_backlight_restore_scheduled_brightness,
+#endif
 };
 
 static int plugin_buffer_handle;
@@ -1010,8 +1014,8 @@ int plugin_load(const char* plugin, const void* parameter)
         hdr = NULL;
     }
 
-    if (hdr == NULL || hdr->api_version != PLUGIN_API_VERSION ||
-        p_hdr->api_size > sizeof(struct plugin_api))
+    if (hdr == NULL ||
+        !PLUGIN_API_VERSION_COMPATIBLE(hdr->api_version, p_hdr->api_size))
     {
         lc_close(current_plugin_handle);
         current_plugin_handle = NULL;

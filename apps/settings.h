@@ -752,12 +752,9 @@ struct user_settings
     bool backlight_fade_out;
 #endif
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
+#ifndef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
     int brightness;
-#endif
-#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
-    int night_brightness; /* 0 follows daytime brightness */
-    int backlight_day_start;   /* minutes after midnight */
-    int backlight_night_start; /* minutes after midnight */
+#endif /* !HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS */
 #endif
 #ifdef HAVE_COMPOSITE_VIDEO_OUT
     int composite_video_output;
@@ -960,6 +957,13 @@ struct user_settings
 #ifdef HAVE_REMOTE_LCD
     unsigned char rwrs_file[MAX_FILENAME+1];  /* last remote-wrs */
 #endif
+#endif
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+    /* Fork settings: keep after upstream fields for plugin compatibility. */
+    int brightness;
+    int night_brightness; /* 0 follows daytime brightness */
+    int backlight_day_start;   /* minutes after midnight */
+    int backlight_night_start; /* minutes after midnight */
 #endif
 };
 

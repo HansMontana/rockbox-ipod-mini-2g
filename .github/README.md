@@ -72,3 +72,7 @@ For automatic draft releases, artifact checks, and rollback, see [Releasing](rel
 - [License text in this repository](../docs/COPYING) and licensing notices in individual components
 
 Rockbox and its components retain their respective upstream copyrights, attributions, and licenses. This fork does not introduce a new license.
+
+## Plugin compatibility
+
+Use plugins built for the installed firmware. Rebuild plugins from older fork builds before reusing them. Plugins built for the incorporated upstream iPod mini 2G API-287 may also work; those with overlays or image decoders can require corresponding upstream-built components.
