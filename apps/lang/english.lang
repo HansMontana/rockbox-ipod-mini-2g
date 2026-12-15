@@ -2462,21 +2462,26 @@
     lcd_sleep: "Sleep after backlight off"
   </voice>
 </phrase>
+# Keep this language ID absent on the iPod mini 2G, where upstream had no
+# adjustable brightness, so later plugin-visible string IDs remain compatible.
 <phrase>
   id: LANG_BRIGHTNESS
   desc: in settings_menu
   user: core
   <source>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
+    ipodmini2g: none
   </source>
   <dest>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
+    ipodmini2g: none
   </dest>
   <voice>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
+    ipodmini2g: none
   </voice>
 </phrase>
 <phrase>
@@ -6365,6 +6370,25 @@
   </dest>
   <voice>
     *: "Context Menu"
+  </voice>
+</phrase>
+# Preserve the upstream phrase position on other targets; iPod mini 2G uses
+# the fork-specific copy appended after the upstream core phrases below.
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
+  user: core
+  <source>
+    *: "Keep Only Current Track"
+    ipodmini2g: none
+  </source>
+  <dest>
+    *: "Keep Only Current Track"
+    ipodmini2g: none
+  </dest>
+  <voice>
+    *: "Keep Only Current Track"
+    ipodmini2g: none
   </voice>
 </phrase>
 <phrase>
@@ -17328,5 +17352,135 @@
   <voice>
     *: none
     ipod6g,ipodnano4g: "Click wheel side"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_DAY_START
+  desc: start time for daytime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Start of Day"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Start of Day"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_NIGHT_START
+  desc: start time for nighttime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Night"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Start of Night"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Start of Night"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DAY_BRIGHTNESS
+  desc: day backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NIGHT_BRIGHTNESS
+  desc: night backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAME_AS_DAY
+  desc: night backlight brightness follows daytime brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Same as Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Same as Day"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Same as Day"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Keep Only Current Track"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Keep Only Current Track"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Keep Only Current Track"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "Remove all other"
+  </dest>
+  <voice>
+    *: "Remove all other"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "tracks?"
+  </dest>
+  <voice>
+    *: "tracks?"
   </voice>
 </phrase>

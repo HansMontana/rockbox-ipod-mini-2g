@@ -2520,15 +2520,15 @@
   user: core
   <source>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
   </source>
   <dest>
     *: none
-    backlight_brightness: "Jas"
+    backlight_brightness: "Jas podsvícení"
   </dest>
   <voice>
     *: none
-    backlight_brightness: "Jas"
+    backlight_brightness: "Jas podsvícení"
   </voice>
 </phrase>
 <phrase>
@@ -6212,6 +6212,20 @@
   </dest>
   <voice>
     *: "Odstranit"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
+  user: core
+  <source>
+    *: "Keep Only Current Track"
+  </source>
+  <dest>
+    *: "Ponechat jen aktuální skladbu"
+  </dest>
+  <voice>
+    *: "Ponechat jen aktuální skladbu"
   </voice>
 </phrase>
 <phrase>
@@ -14465,5 +14479,118 @@
   </dest>
   <voice>
     *: "Čeština"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DAY_BRIGHTNESS
+  desc: day backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Denní jas"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Denní jas"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NIGHT_BRIGHTNESS
+  desc: night backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Noční jas"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Noční jas"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAME_AS_DAY
+  desc: night backlight brightness follows daytime brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Same as Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Stejné jako ve dne"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Stejné jako ve dne"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_DAY_START
+  desc: start time for daytime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Začátek dne"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Začátek dne"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_NIGHT_START
+  desc: start time for nighttime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Night"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Začátek noci"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Začátek noci"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "Odebrat všechny"
+  </dest>
+  <voice>
+    *: "Odebrat všechny"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "ostatní skladby?"
+  </dest>
+  <voice>
+    *: "ostatní skladby?"
   </voice>
 </phrase>

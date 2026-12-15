@@ -2356,15 +2356,15 @@
   user: core
   <source>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
   </source>
   <dest>
     *: none
-    backlight_brightness: "밝기"
+    backlight_brightness: "백라이트 밝기"
   </dest>
   <voice>
     *: none
-    backlight_brightness: "밝기"
+    backlight_brightness: "백라이트 밝기"
   </voice>
 </phrase>
 <phrase>
@@ -5715,6 +5715,20 @@
   </dest>
   <voice>
     *: "제거"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
+  user: core
+  <source>
+    *: "Keep Only Current Track"
+  </source>
+  <dest>
+    *: "현재 트랙만 유지"
+  </dest>
+  <voice>
+    *: "현재 트랙만 유지"
   </voice>
 </phrase>
 <phrase>
@@ -17241,5 +17255,118 @@
   <voice>
     *: none
     recording_remote: "원격 녹음 화면 스킨"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DAY_BRIGHTNESS
+  desc: day backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "주간 밝기"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "주간 밝기"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NIGHT_BRIGHTNESS
+  desc: night backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "야간 밝기"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "야간 밝기"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAME_AS_DAY
+  desc: night backlight brightness follows daytime brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Same as Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "주간과 동일"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "주간과 동일"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_DAY_START
+  desc: start time for daytime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "낮 시작 시간"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "낮 시작 시간"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_NIGHT_START
+  desc: start time for nighttime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Night"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "밤 시작 시간"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "밤 시작 시간"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "다른 트랙을 모두"
+  </dest>
+  <voice>
+    *: "다른 트랙을 모두"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "목록에서 뺄까요?"
+  </dest>
+  <voice>
+    *: "목록에서 뺄까요?"
   </voice>
 </phrase>

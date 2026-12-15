@@ -2532,15 +2532,15 @@
   user: core
   <source>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
   </source>
   <dest>
     *: none
-    backlight_brightness: "Distira"
+    backlight_brightness: "Atzeko argiaren distira"
   </dest>
   <voice>
     *: none
-    backlight_brightness: "Distira"
+    backlight_brightness: "Atzeko argiaren distira"
   </voice>
 </phrase>
 <phrase>
@@ -6204,6 +6204,20 @@
   </dest>
   <voice>
     *: "Ezabatu"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
+  user: core
+  <source>
+    *: "Keep Only Current Track"
+  </source>
+  <dest>
+    *: "Gorde uneko pista bakarrik"
+  </dest>
+  <voice>
+    *: "Gorde uneko pista bakarrik"
   </voice>
 </phrase>
 <phrase>
@@ -12632,5 +12646,118 @@
   </dest>
   <voice>
     *: "Aukeratu eskaneatzeko direktorioak"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DAY_BRIGHTNESS
+  desc: day backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Eguneko distira"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Eguneko distira"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NIGHT_BRIGHTNESS
+  desc: night backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Gaueko distira"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Gaueko distira"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAME_AS_DAY
+  desc: night backlight brightness follows daytime brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Same as Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Egunez bezala"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Egunez bezala"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_DAY_START
+  desc: start time for daytime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Egunaren hasiera"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Egunaren hasiera"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_NIGHT_START
+  desc: start time for nighttime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Night"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "Gauaren hasiera"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "Gauaren hasiera"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "Kendu gainerako"
+  </dest>
+  <voice>
+    *: "Kendu gainerako"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "pistak?"
+  </dest>
+  <voice>
+    *: "pistak?"
   </voice>
 </phrase>

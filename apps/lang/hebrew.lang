@@ -2566,15 +2566,15 @@
   user: core
   <source>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "Backlight Brightness"
   </source>
   <dest>
     *: none
-    backlight_brightness: "בהירות"
+    backlight_brightness: "בהירות התאורה האחורית"
   </dest>
   <voice>
     *: none
-    backlight_brightness: "בהירות"
+    backlight_brightness: "בהירות התאורה האחורית"
   </voice>
 </phrase>
 <phrase>
@@ -6237,6 +6237,20 @@
   </dest>
   <voice>
     *: "הסר"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
+  user: core
+  <source>
+    *: "Keep Only Current Track"
+  </source>
+  <dest>
+    *: "השאר רק את הרצועה הנוכחית"
+  </dest>
+  <voice>
+    *: "השאר רק את הרצועה הנוכחית"
   </voice>
 </phrase>
 <phrase>
@@ -12241,5 +12255,118 @@
   </dest>
   <voice>
     *: "גודל קובץ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DAY_BRIGHTNESS
+  desc: day backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Day Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "בהירות ביום"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "בהירות ביום"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NIGHT_BRIGHTNESS
+  desc: night backlight brightness setting
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Night Brightness"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "בהירות בלילה"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "בהירות בלילה"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAME_AS_DAY
+  desc: night backlight brightness follows daytime brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Same as Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "כמו ביום"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "כמו ביום"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_DAY_START
+  desc: start time for daytime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Day"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "תחילת היום"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "תחילת היום"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_NIGHT_START
+  desc: start time for nighttime backlight brightness
+  user: core
+  <source>
+    *: none
+    ipodmini2g: "Start of Night"
+  </source>
+  <dest>
+    *: none
+    ipodmini2g: "תחילת הלילה"
+  </dest>
+  <voice>
+    *: none
+    ipodmini2g: "תחילת הלילה"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_1
+  desc: first line of confirmation asking whether to remove other dynamic playlist tracks
+  user: core
+  <source>
+    *: "Remove all other"
+  </source>
+  <dest>
+    *: "להסיר את כל"
+  </dest>
+  <voice>
+    *: "להסיר את כל"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEEP_CURRENT_TRACK_CONFIRM_2
+  desc: second line of the confirmation question
+  user: core
+  <source>
+    *: "tracks?"
+  </source>
+  <dest>
+    *: "שאר הרצועות?"
+  </dest>
+  <voice>
+    *: "שאר הרצועות?"
   </voice>
 </phrase>

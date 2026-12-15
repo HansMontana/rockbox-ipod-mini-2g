@@ -32,6 +32,9 @@
 #include "i2c.h"
 #include "debug.h"
 #include "rtc.h"
+#if defined(HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS) && !defined(BOOTLOADER)
+#include "timefuncs.h"
+#endif
 #include "usb.h"
 #include "power.h"
 #include "system.h"
@@ -70,6 +73,11 @@
                                 |BACKLIGHT_FADING_SW_HW_REG \
                                 |BACKLIGHT_FADING_PWM) )
 
+#if defined(BACKLIGHT_BRIGHTNESS_PWM) && \
+    (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_PWM)
+#define BACKLIGHT_USES_PWM_BRIGHTNESS
+#endif
+
 #define BACKLIGHT_THREAD_TIMEOUT HZ
 
 enum {
@@ -78,6 +86,12 @@ enum {
     BACKLIGHT_TMO_CHANGED,
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
     BACKLIGHT_BRIGHTNESS_CHANGED,
+#endif
+#if defined(HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS) && !defined(BOOTLOADER)
+    BACKLIGHT_DAY_NIGHT_UPDATE,
+    BACKLIGHT_DAY_NIGHT_PREVIEW_BEGIN,
+    BACKLIGHT_DAY_NIGHT_PREVIEW_END,
+    BACKLIGHT_DAY_NIGHT_PLUGIN_OVERRIDE,
 #endif
 #ifdef HAVE_REMOTE_LCD
     REMOTE_BACKLIGHT_ON,
@@ -115,6 +129,66 @@ static unsigned int backlight_thread_id = 0;
 
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
 int backlight_brightness = DEFAULT_BRIGHTNESS_SETTING;
+static void backlight_apply_brightness(int val);
+#endif
+#if defined(HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS) && !defined(BOOTLOADER)
+#define BACKLIGHT_MINUTES_PER_DAY (24 * 60)
+
+static unsigned int backlight_preview_count;
+static bool backlight_plugin_override;
+static long backlight_next_scheduled_update;
+
+static int backlight_get_scheduled_brightness(void)
+{
+    const struct tm *tm = get_time();
+    int minutes, day_start, night_start;
+    bool daytime;
+
+    if (!valid_time(tm))
+        return global_settings.brightness;
+
+    minutes = tm->tm_hour * 60 + tm->tm_min;
+    day_start = MAX(0, MIN(global_settings.backlight_day_start,
+                           BACKLIGHT_MINUTES_PER_DAY - 1));
+    night_start = MAX(0, MIN(global_settings.backlight_night_start,
+                             BACKLIGHT_MINUTES_PER_DAY - 1));
+
+    if (day_start == night_start)
+        daytime = true;
+    else if (day_start < night_start)
+        daytime = minutes >= day_start && minutes < night_start;
+    else
+        daytime = minutes >= day_start || minutes < night_start;
+
+    if (!daytime && global_settings.night_brightness > 0)
+    {
+        return global_settings.night_brightness;
+    }
+
+    return global_settings.brightness;
+}
+
+static void backlight_update_scheduled_brightness(void)
+{
+    int brightness;
+
+    if (backlight_preview_count || backlight_plugin_override)
+        return;
+
+    brightness = backlight_get_scheduled_brightness();
+    if (brightness != backlight_brightness)
+        backlight_apply_brightness(brightness);
+}
+
+static void backlight_check_scheduled_brightness(void)
+{
+    if (!backlight_next_scheduled_update ||
+        TIME_AFTER(current_tick, backlight_next_scheduled_update))
+    {
+        backlight_next_scheduled_update = current_tick + HZ;
+        backlight_update_scheduled_brightness();
+    }
+}
 #endif
 static int backlight_timer SHAREDBSS_ATTR;
 static int backlight_timeout_normal = 5*HZ;
@@ -243,6 +317,7 @@ static int backlight_fading_state = NOT_FADING;
 #define BL_PWM_INTERVAL 5  /* Cycle interval in ms */
 #define BL_PWM_BITS     8
 #define BL_PWM_COUNT    (1<<BL_PWM_BITS)
+#define BL_FADE_MIN_DISTANCE 16
 
 /* s15.16 fixed point variables */
 static int32_t bl_fade_in_step  = ((BL_PWM_INTERVAL*BL_PWM_COUNT)<<16)/300;
@@ -251,8 +326,35 @@ static int32_t bl_dim_fraction  = 0;
 
 static int bl_dim_target  = 0;
 static int bl_dim_current = 0;
+static int32_t bl_dim_step = 0;
+static bool bl_dim_timer_failed;
 static enum {DIM_STATE_START, DIM_STATE_MAIN} bl_dim_state = DIM_STATE_START;
 static bool bl_timer_active = false;
+
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+static int backlight_pwm_target(void)
+{
+    int scale = MAX_BRIGHTNESS_SETTING;
+    int range = scale * scale;
+
+    /* Spread the PWM duty cycle more evenly across perceived brightness. */
+    return (backlight_brightness * backlight_brightness * BL_PWM_COUNT
+            + range - 1) / range;
+}
+#endif
+
+static void backlight_update_dim_step(void)
+{
+    int distance = abs(bl_dim_target - bl_dim_current);
+    int fade_distance = MAX(distance, BL_FADE_MIN_DISTANCE);
+    int32_t base_step = bl_dim_target > bl_dim_current
+                      ? bl_fade_in_step : bl_fade_out_step;
+
+    bl_dim_step = (base_step / BL_PWM_COUNT) * fade_distance
+                + (base_step % BL_PWM_COUNT) * fade_distance / BL_PWM_COUNT;
+    if (base_step > 0 && bl_dim_step == 0)
+        bl_dim_step = 1;
+}
 
 static void backlight_isr(void)
 {
@@ -277,17 +379,22 @@ static void backlight_isr(void)
                 _backlight_on_isr();
             else
                 _backlight_off_isr();
-            if (bl_dim_current == bl_dim_target)
+            if (bl_dim_current == bl_dim_target
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+                && (bl_dim_current == 0 || bl_dim_current == BL_PWM_COUNT)
+#endif
+                )
                 idle = true;
         }
         if (bl_dim_current < bl_dim_target)
         {
-            bl_dim_fraction = MIN(bl_dim_fraction + bl_fade_in_step,
-                                  (BL_PWM_COUNT<<16));
+            bl_dim_fraction = MIN(bl_dim_fraction + bl_dim_step,
+                                  (bl_dim_target<<16));
         }
         else if (bl_dim_current > bl_dim_target)
         {
-            bl_dim_fraction = MAX(bl_dim_fraction - bl_fade_out_step, 0);
+            bl_dim_fraction = MAX(bl_dim_fraction - bl_dim_step,
+                                  (bl_dim_target<<16));
         }
         break;
 
@@ -318,10 +425,13 @@ static void backlight_isr(void)
 
 static void backlight_switch(void)
 {
-    if (bl_dim_target > (BL_PWM_COUNT/2))
+    bl_dim_current = bl_dim_target;
+    bl_dim_state = DIM_STATE_START;
+
+    if (bl_dim_target > 0)
     {
         _backlight_on_normal();
-        bl_dim_fraction = (BL_PWM_COUNT<<16);
+        bl_dim_fraction = (bl_dim_target<<16);
     }
     else
     {
@@ -341,47 +451,111 @@ static void backlight_release_timer(void)
 #endif
     timer_unregister();
     bl_timer_active = false;
+    bl_dim_timer_failed = bl_dim_target > 0 && bl_dim_target < BL_PWM_COUNT;
     backlight_switch();
 }
 
 static void backlight_dim(int value)
 {
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+    /* A steady partial target already has the requested PWM waveform. */
+    if (value == bl_dim_target && !bl_dim_timer_failed &&
+        bl_dim_step == 0 && bl_timer_active &&
+        bl_dim_current == value && bl_dim_fraction == (value<<16))
+        return;
+#endif
+
     /* protect from extraneous calls with the same target value */
-    if (value == bl_dim_target)
+    if (value == bl_dim_target && !bl_dim_timer_failed && bl_dim_step != 0)
         return;
 
     bl_dim_target = value;
 
+    backlight_update_dim_step();
+
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+    if (bl_dim_step == 0 && value > 0 && value < BL_PWM_COUNT)
+    {
+        /* Apply partial brightness immediately, then keep PWM running. */
+        if (bl_timer_active)
+        {
+#ifdef _BACKLIGHT_FADE_BOOST
+            cpu_boost(false);
+#endif
+            timer_unregister();
+            bl_timer_active = false;
+        }
+        bl_dim_current = value;
+        bl_dim_fraction = (value<<16);
+        bl_dim_state = DIM_STATE_START;
+    }
+    else if (bl_dim_step == 0)
+#else
+    if (bl_dim_step == 0)
+#endif
+    {
+        if (bl_timer_active)
+        {
+#ifdef _BACKLIGHT_FADE_BOOST
+            cpu_boost(false);
+#endif
+            timer_unregister();
+            bl_timer_active = false;
+        }
+        bl_dim_timer_failed = false;
+        backlight_switch();
+        return;
+    }
+
     if (bl_timer_active)
         return ;
 
-    if (timer_register(0, backlight_release_timer, 2, backlight_isr
-                       IF_COP(, CPU)))
+    /* timer_register() unmasks the timer interrupt before it returns, so the
+     * callback can stop the timer before this function regains control. */
+    bl_dim_timer_failed = false;
+    bl_timer_active = true;
+#ifdef _BACKLIGHT_FADE_BOOST
+    /* Prevent cpu frequency changes while dimming. */
+    cpu_boost(true);
+#endif
+    if (!timer_register(0, backlight_release_timer, 2, backlight_isr
+                        IF_COP(, CPU)))
     {
 #ifdef _BACKLIGHT_FADE_BOOST
-        /* Prevent cpu frequency changes while dimming. */
-        cpu_boost(true);
+        cpu_boost(false);
 #endif
-        bl_timer_active = true;
-    }
-    else
+        bl_timer_active = false;
+        bl_dim_timer_failed = value > 0 && value < BL_PWM_COUNT;
         backlight_switch();
+    }
 }
+
+#ifdef BACKLIGHT_USES_PWM_BRIGHTNESS
+static void backlight_retry_failed_dim(void)
+{
+    if (bl_dim_timer_failed)
+        backlight_dim(bl_dim_target);
+}
+#endif
 
 static void backlight_setup_fade_up(void)
 {
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+    int target = backlight_pwm_target();
+#else
+    int target = BL_PWM_COUNT;
+#endif
+
     if (bl_fade_in_step > 0)
     {
 #ifdef _BACKLIGHT_FADE_ENABLE
         _backlight_hw_enable(true);
 #endif
-        backlight_dim(BL_PWM_COUNT);
+        backlight_dim(target);
     }
     else
     {
-        bl_dim_target = BL_PWM_COUNT;
-        bl_dim_fraction = (BL_PWM_COUNT<<16);
-        _backlight_on_normal();
+        backlight_dim(target);
     }
 }
 
@@ -394,7 +568,8 @@ static void backlight_setup_fade_down(void)
     }
     else
     {
-        bl_dim_target = bl_dim_fraction = 0;
+        bl_dim_target = bl_dim_fraction = bl_dim_step = bl_dim_current = 0;
+        bl_dim_timer_failed = false;
         _backlight_off_normal();
 #ifdef HAVE_LCD_SLEEP
         backlight_lcd_sleep_countdown(true);
@@ -408,6 +583,13 @@ void backlight_set_fade_in(int value)
         bl_fade_in_step = ((BL_PWM_INTERVAL*BL_PWM_COUNT)<<16) / value;
     else
         bl_fade_in_step = 0;
+
+    if (bl_timer_active)
+    {
+        backlight_update_dim_step();
+        if (bl_dim_step == 0)
+            backlight_dim(bl_dim_target);
+    }
 }
 
 void backlight_set_fade_out(int value)
@@ -416,6 +598,13 @@ void backlight_set_fade_out(int value)
         bl_fade_out_step = ((BL_PWM_INTERVAL*BL_PWM_COUNT)<<16) / value;
     else
         bl_fade_out_step = 0;
+
+    if (bl_timer_active)
+    {
+        backlight_update_dim_step();
+        if (bl_dim_step == 0)
+            backlight_dim(bl_dim_target);
+    }
 }
 
 #elif  (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
@@ -479,6 +668,22 @@ static void backlight_setup_fade_down(void)
     }
 }
 #endif /* CONFIG_BACKLIGHT_FADING */
+
+#ifdef HAVE_BACKLIGHT_BRIGHTNESS
+static void backlight_apply_brightness(int val)
+{
+    backlight_brightness = val;
+#ifdef BACKLIGHT_USES_PWM_BRIGHTNESS
+    if (bl_dim_target > 0)
+        backlight_dim(backlight_pwm_target());
+#endif
+    backlight_hw_brightness(val);
+#if  (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
+  || (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_HW_REG)
+    _backlight_fade_update_state(val);
+#endif
+}
+#endif /* HAVE_BACKLIGHT_BRIGHTNESS */
 
 static inline void do_backlight_off(void)
 {
@@ -642,15 +847,29 @@ void backlight_thread(void)
                 break;
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
             case BACKLIGHT_BRIGHTNESS_CHANGED:
-                backlight_brightness = (int)ev.data;
-                backlight_hw_brightness((int)ev.data);
-#if  (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
-    || (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_HW_REG)
-                /* receive backlight brightness */
-                _backlight_fade_update_state((int)ev.data);
-#endif
+                backlight_apply_brightness((int)ev.data);
                 break;
 #endif /* HAVE_BACKLIGHT_BRIGHTNESS */
+#if defined(HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS) && !defined(BOOTLOADER)
+            case BACKLIGHT_DAY_NIGHT_UPDATE:
+                backlight_update_scheduled_brightness();
+                break;
+
+            case BACKLIGHT_DAY_NIGHT_PREVIEW_BEGIN:
+                backlight_preview_count++;
+                break;
+
+            case BACKLIGHT_DAY_NIGHT_PREVIEW_END:
+                if (backlight_preview_count > 0)
+                    backlight_preview_count--;
+                backlight_update_scheduled_brightness();
+                break;
+
+            case BACKLIGHT_DAY_NIGHT_PLUGIN_OVERRIDE:
+                backlight_plugin_override = ev.data != 0;
+                backlight_update_scheduled_brightness();
+                break;
+#endif
 #ifdef HAVE_LCD_SLEEP
             case LCD_SLEEP:
                 lcd_sleep();
@@ -694,9 +913,16 @@ void backlight_thread(void)
 #endif
                 break;
             case SYS_TIMEOUT:
+#ifdef BACKLIGHT_USES_PWM_BRIGHTNESS
+                backlight_retry_failed_dim();
+#endif
                 backlight_handle_timeout();
                 break;
         }
+#if defined(HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS) && !defined(BOOTLOADER)
+        if (!locked)
+            backlight_check_scheduled_brightness();
+#endif
     } /* end while */
 }
 
@@ -784,8 +1010,15 @@ void backlight_init(void)
     {
 #if (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_PWM)
         /* If backlight is already on, don't fade in. */
+#ifdef BACKLIGHT_BRIGHTNESS_PWM
+        bl_dim_target = backlight_pwm_target();
+        bl_dim_fraction = (bl_dim_target<<16);
+        bl_dim_current = bl_dim_target;
+#else
         bl_dim_target = BL_PWM_COUNT;
         bl_dim_fraction = (BL_PWM_COUNT<<16);
+        bl_dim_current = BL_PWM_COUNT;
+#endif
 #endif
     }
     /* Leave all lights as set by the bootloader here. The settings load will
@@ -1014,6 +1247,28 @@ void backlight_set_brightness(int val)
 
     queue_post(&backlight_queue, BACKLIGHT_BRIGHTNESS_CHANGED, val);
 }
+#if defined(HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS) && !defined(BOOTLOADER)
+void backlight_set_scheduled_brightness(void)
+{
+    queue_post(&backlight_queue, BACKLIGHT_DAY_NIGHT_UPDATE, 0);
+}
+
+void backlight_day_night_preview_begin(void)
+{
+    queue_post(&backlight_queue, BACKLIGHT_DAY_NIGHT_PREVIEW_BEGIN, 0);
+}
+
+void backlight_day_night_preview_end(void)
+{
+    queue_post(&backlight_queue, BACKLIGHT_DAY_NIGHT_PREVIEW_END, 0);
+}
+
+void backlight_day_night_plugin_override(bool active)
+{
+    queue_post(&backlight_queue, BACKLIGHT_DAY_NIGHT_PLUGIN_OVERRIDE,
+               active);
+}
+#endif
 #endif /* HAVE_BACKLIGHT_BRIGHTNESS */
 
 #ifdef HAVE_BUTTONLIGHT_BRIGHTNESS

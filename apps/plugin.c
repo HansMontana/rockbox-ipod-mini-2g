@@ -186,6 +186,19 @@ static void plugin_check_open_close__exit(void)
 
 #endif /* HAVE_PLUGIN_CHECK_OPEN_CLOSE */
 
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+static void plugin_backlight_set_brightness(int brightness)
+{
+    backlight_day_night_plugin_override(true);
+    backlight_set_brightness(brightness);
+}
+
+static void plugin_backlight_restore_scheduled_brightness(void)
+{
+    backlight_day_night_plugin_override(false);
+}
+#endif
+
 static const struct plugin_api rockbox_api = {
     rbversion,
     &global_settings,
@@ -327,7 +340,9 @@ static const struct plugin_api rockbox_api = {
     backlight_set_on_button_hold,
     backlight_set_timeout,
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
+#ifndef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
     backlight_set_brightness,
+#endif /* !HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS */
 #endif /* HAVE_BACKLIGHT_BRIGHTNESS */
 
 #if CONFIG_CHARGING
@@ -905,6 +920,10 @@ static const struct plugin_api rockbox_api = {
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
     lcd_active,
 #endif
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+    plugin_backlight_set_brightness,
+    plugin_backlight_restore_scheduled_brightness,
+#endif
 };
 
 static int plugin_buffer_handle;
@@ -948,6 +967,9 @@ int plugin_load(const char* plugin, const void* parameter)
         }
         else
         {
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+            backlight_day_night_plugin_override(false);
+#endif
             lc_close(current_plugin_handle);
             current_plugin_handle = pfn_tsr_exit = NULL;
             plugin_buffer_handle = core_free(plugin_buffer_handle);
@@ -992,8 +1014,8 @@ int plugin_load(const char* plugin, const void* parameter)
         hdr = NULL;
     }
 
-    if (hdr == NULL || hdr->api_version != PLUGIN_API_VERSION ||
-        p_hdr->api_size > sizeof(struct plugin_api))
+    if (hdr == NULL ||
+        !PLUGIN_API_VERSION_COMPATIBLE(hdr->api_version, p_hdr->api_size))
     {
         lc_close(current_plugin_handle);
         current_plugin_handle = NULL;
@@ -1046,6 +1068,10 @@ int plugin_load(const char* plugin, const void* parameter)
     plugin_check_open_close__enter();
 
     int rc = p_hdr->entry_point(parameter); /* run the loaded plugin */
+#ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
+    if (!pfn_tsr_exit)
+        backlight_day_night_plugin_override(false);
+#endif
 
     /* unlock the tree and restore the dirfilter pointer */
     tree_unlock_cache(tc);
