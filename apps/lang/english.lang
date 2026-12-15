@@ -6372,6 +6372,25 @@
     *: "Context Menu"
   </voice>
 </phrase>
+# Preserve the upstream phrase position on other targets; iPod mini 2G uses
+# the fork-specific copy appended after the upstream core phrases below.
+<phrase>
+  id: LANG_STOP_AFTER_CURRENT_TRACK
+  desc: WPS context-menu action that keeps only the current track in the dynamic playlist
+  user: core
+  <source>
+    *: "Keep Only Current Track"
+    ipodmini2g: none
+  </source>
+  <dest>
+    *: "Keep Only Current Track"
+    ipodmini2g: none
+  </dest>
+  <voice>
+    *: "Keep Only Current Track"
+    ipodmini2g: none
+  </voice>
+</phrase>
 <phrase>
   id: LANG_MENU_SET_RATING
   desc: Set the rating of a file in the wps context menu
@@ -17408,13 +17427,16 @@
   desc: WPS context-menu action that keeps only the current track in the dynamic playlist
   user: core
   <source>
-    *: "Keep Only Current Track"
+    *: none
+    ipodmini2g: "Keep Only Current Track"
   </source>
   <dest>
-    *: "Keep Only Current Track"
+    *: none
+    ipodmini2g: "Keep Only Current Track"
   </dest>
   <voice>
-    *: "Keep Only Current Track"
+    *: none
+    ipodmini2g: "Keep Only Current Track"
   </voice>
 </phrase>
 <phrase>

@@ -193,7 +193,7 @@ int plugin_open(const char *plugin, const char *parameter);
 #ifdef HAVE_BACKLIGHT_DAY_NIGHT_BRIGHTNESS
 /* Keep fork API versions in the high-bit namespace of this unsigned-short
  * field. The low bits are the independent fork ABI revision. */
-#define PLUGIN_API_VERSION_FORK_REVISION 0x0120
+#define PLUGIN_API_VERSION_FORK_REVISION 0x0121
 #if PLUGIN_API_VERSION_FORK_REVISION == 0 || \
     PLUGIN_API_VERSION_FORK_REVISION >= PLUGIN_API_VERSION_FORK_MARKER
 #error Fork plugin API revision exceeds its reserved namespace
@@ -1124,6 +1124,11 @@ _Static_assert(PLUGIN_API_VERSION <= 0xffff,
 _Static_assert(PLUGIN_API_VERSION_COMPATIBLE(PLUGIN_API_VERSION,
                                              sizeof(struct plugin_api)),
                "current fork plugin API must be accepted");
+_Static_assert(!PLUGIN_API_VERSION_COMPATIBLE(
+                   (PLUGIN_API_VERSION_FORK_MARKER |
+                    (PLUGIN_API_VERSION_FORK_REVISION - 1)),
+                   sizeof(struct plugin_api)),
+               "previous fork plugin API revision must be rejected");
 _Static_assert(PLUGIN_API_VERSION_COMPATIBLE(
                    PLUGIN_API_VERSION_UPSTREAM,
                    offsetof(struct plugin_api, backlight_set_brightness)),
