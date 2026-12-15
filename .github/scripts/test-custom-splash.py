@@ -177,14 +177,17 @@ def test_partial_publication_recovery(build_dir, full_image, expected, make_args
 
     probe_fd = None
     probe_path = None
+    mode_change_attempted = False
     try:
         probe_fd, probe_name = tempfile.mkstemp(
             prefix=".custom-splash-write-probe-", dir=output_parent
         )
         probe_path = Path(probe_name)
-        os.close(probe_fd)
+        fd_to_close = probe_fd
         probe_fd = None
+        os.close(fd_to_close)
         probe_path.unlink()
+        mode_change_attempted = True
         os.chmod(output_parent, original_mode & ~0o222)
         try:
             probe_fd = os.open(
@@ -192,26 +195,34 @@ def test_partial_publication_recovery(build_dir, full_image, expected, make_args
             )
         except PermissionError:
             mode_bits_block_writes = True
-        except OSError as error:
-            print(
-                "SKIP partial-publication recovery injection: "
-                f"could not verify directory permission behavior ({error})"
-            )
-            return
         else:
             mode_bits_block_writes = False
-    except OSError as error:
-        print(
-            "SKIP partial-publication recovery injection: "
-            f"could not create permission probe ({error})"
-        )
-        return
     finally:
+        cleanup_errors = []
         if probe_fd is not None:
-            os.close(probe_fd)
-        os.chmod(output_parent, original_mode)
-        if probe_path is not None and probe_path.exists():
-            probe_path.unlink()
+            fd_to_close = probe_fd
+            probe_fd = None
+            try:
+                os.close(fd_to_close)
+            except OSError as error:
+                cleanup_errors.append(error)
+        if mode_change_attempted:
+            try:
+                os.chmod(output_parent, original_mode)
+            except OSError as error:
+                cleanup_errors.append(error)
+        if probe_path is not None:
+            try:
+                probe_path.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as error:
+                cleanup_errors.append(error)
+        if cleanup_errors:
+            details = "; ".join(str(error) for error in cleanup_errors)
+            raise RuntimeError(
+                f"could not clean up partial-publication permission probe: {details}"
+            ) from cleanup_errors[0]
 
     if not mode_bits_block_writes:
         print(
